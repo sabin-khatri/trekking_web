@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { submitBooking } from '../../services/api';
+import { fetchTrekDepartures, submitBooking } from '../../services/api';
 import { useToast } from '../ToastContext';
 import { useTreks } from '../../hooks/useTreks';
 import { X, ChevronRight, ChevronLeft, Check, Calendar, Users, Shield, Plus, Briefcase, Home, Clock, Info } from 'lucide-react';
@@ -48,6 +48,16 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [departureOptions, setDepartureOptions] = useState({ configured: false, dates: [] });
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedTrek?.name) return undefined;
+    fetchTrekDepartures(selectedTrek.name)
+      .then((result) => { if (active) setDepartureOptions(result); })
+      .catch(() => { if (active) setDepartureOptions({ configured: false, dates: [] }); });
+    return () => { active = false; };
+  }, [selectedTrek?.name]);
 
   // Keep selectedTrek in sync if initialTrek changes
   useEffect(() => {
@@ -203,9 +213,17 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
 
       const result = await submitBooking(summaryPayload, await getCustomerToken());
       localStorage.setItem('has_booked', 'true');
-      addToast('Thank you! Your booking request has been submitted successfully.', 'success');
+      const emailStatus = result.notification?.email;
+      addToast(
+        emailStatus === 'sent'
+          ? 'Booking submitted. A confirmation email has been sent.'
+          : emailStatus === 'failed'
+            ? 'Booking submitted, but the confirmation email could not be sent. Save your booking reference.'
+            : 'Booking submitted. Email is not configured, so save your booking reference.',
+        emailStatus === 'sent' ? 'success' : 'info'
+      );
       onClose();
-      navigate('/booking-status', { state: { bookingReference: result.booking_reference } });
+      navigate('/booking-status', { state: { bookingReference: result.booking_reference, bookingEmailDelivery: emailStatus } });
     } catch (error) {
       addToast(
         error.message?.includes('not configured')
@@ -370,7 +388,13 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                           <label className="base-form-label flex items-center gap-1.5">
                             <Calendar size={16} style={{ color: 'var(--color-juniper)' }} /> Start Date
                           </label>
-                          <input
+                          {departureOptions.configured ? <>
+                            <select required name="startDate" value={formData.startDate} onChange={handleDataChange} className="base-form-input">
+                              <option value="">Choose an available date</option>
+                              {departureOptions.dates.map((item) => <option key={item.start_date} value={item.start_date}>{new Date(`${item.start_date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · {item.available} seats left</option>)}
+                            </select>
+                            {!departureOptions.dates.length && <p className="mt-1 text-xs text-amber-800">No scheduled dates currently have seats available. Contact us to arrange a date.</p>}
+                          </> : <input
                             required
                             type="date"
                             name="startDate"
@@ -378,7 +402,7 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                             value={formData.startDate}
                             onChange={handleDataChange}
                             className="base-form-input"
-                          />
+                          />}
                         </div>
 
                         <div>

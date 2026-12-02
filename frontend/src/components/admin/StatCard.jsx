@@ -1,18 +1,20 @@
 import React from 'react';
-import { TrendingUp } from 'lucide-react';
-
-export default function StatCard({ title, value, icon: Icon, trend }) {
+export default function StatCard({ title, value, icon: Icon, detail, tone = 'emerald' }) {
+  const tones = {
+    emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-100',
+    blue: 'bg-sky-50 text-sky-700 ring-sky-100',
+    violet: 'bg-violet-50 text-violet-700 ring-violet-100',
+  };
   return (
-    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium text-slate-500 mb-1">{title}</p>
-        <h3 className="text-3xl font-bold text-slate-800">{value}</h3>
-        <p className="text-xs font-medium text-emerald-600 mt-2 flex items-center gap-1">
-          <TrendingUp size={14} /> {trend}
-        </p>
+    <div className="group flex min-w-0 items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
+      <div className="min-w-0">
+        <p className="truncate text-xs font-semibold uppercase tracking-wide text-slate-500 sm:text-sm">{title}</p>
+        <h3 className="mt-2 truncate text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{value}</h3>
+        {detail && <p className="mt-1.5 line-clamp-1 text-xs text-slate-500">{detail}</p>}
       </div>
-      <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center shadow-inner">
-        <Icon size={28} />
+      <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1 transition-transform duration-300 group-hover:scale-105 sm:h-12 sm:w-12 ${tones[tone] || tones.emerald}`}>
+        <Icon size={21} />
       </div>
     </div>
   );

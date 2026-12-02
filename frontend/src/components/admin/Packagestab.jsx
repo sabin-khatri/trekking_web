@@ -1,62 +1,77 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Plus, Pencil, Trash2, MapPin, Clock, Users, Mountain } from 'lucide-react';
-import dummyPackages from '../../data/Dummypackages';
 import PackageFormModal from './Packageformmodal';
-
-const STORAGE_KEY = 'apex-admin-packages';
-
-const loadPackages = () => {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : dummyPackages;
-  } catch {
-    return dummyPackages;
-  }
-};
+import { createAdminPackage, deleteAdminPackage, fetchAdminPackages, updateAdminPackage } from '../../services/adminPackages';
 
 export default function PackagesTab() {
-  const [packages, setPackages] = useState(loadPackages);
+  const [packages, setPackages] = useState([]);
+  const [state, setState] = useState('loading');
+  const [error, setError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingPackage, setEditingPackage] = useState(null);
 
-  useEffect(() => {
+  const loadPackages = useCallback(async () => {
+    setState('loading');
+    setError('');
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(packages));
-    } catch {
-      // Keep the current session usable if browser storage is unavailable.
+      setPackages(await fetchAdminPackages());
+      setState('ready');
+    } catch (loadError) {
+      setError(loadError.message || 'Could not load trek packages.');
+      setState('error');
     }
-  }, [packages]);
+  }, []);
+
+  useEffect(() => { loadPackages(); }, [loadPackages]);
 
   const openAddForm = () => {
+    setFormError('');
     setEditingPackage(null);
     setFormOpen(true);
   };
 
   const openEditForm = (pkg) => {
+    setFormError('');
     setEditingPackage(pkg);
     setFormOpen(true);
   };
 
-  const handleDelete = (id) => {
-    setPackages((prev) => prev.filter((p) => p.id !== id));
+  const handleDelete = async (pkg) => {
+    if (!window.confirm(`Delete ${pkg.name}? This removes it from the package manager.`)) return;
+    setError('');
+    try {
+      await deleteAdminPackage(pkg.id);
+      setPackages((prev) => prev.filter((item) => item.id !== pkg.id));
+    } catch (deleteError) {
+      setError(deleteError.message || 'Could not delete this package.');
+    }
   };
 
-  const handleSave = (form) => {
-    if (editingPackage) {
-      setPackages((prev) => prev.map((p) => (p.id === editingPackage.id ? { ...p, ...form } : p)));
-    } else {
-      const newPackage = { ...form, id: `PKG-${Date.now()}` };
-      setPackages((prev) => [newPackage, ...prev]);
+  const handleSave = async (form) => {
+    setSaving(true);
+    setError('');
+    try {
+      const saved = editingPackage
+        ? await updateAdminPackage(editingPackage.id, form)
+        : await createAdminPackage(form);
+      setPackages((prev) => editingPackage
+        ? prev.map((item) => item.id === saved.id ? saved : item)
+        : [saved, ...prev]);
+      setFormOpen(false);
+      setEditingPackage(null);
+    } catch (saveError) {
+      setFormError(saveError.message || 'Could not save this package.');
+    } finally {
+      setSaving(false);
     }
-    setFormOpen(false);
   };
 
   return (
     <div className="p-6">
-      <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        Demo data is saved in this browser only. Connect the admin API before using this dashboard for company operations.
-      </div>
+      {error && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><span>{error}</span><button onClick={loadPackages} className="font-semibold underline">Retry</button></div>}
       <div className="flex items-center justify-between mb-6">
         <p className="text-sm text-slate-500">{packages.length} trek packages</p>
         <button
@@ -68,7 +83,8 @@ export default function PackagesTab() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {state === 'loading' && <div className="py-16 text-center text-sm text-slate-500">Loading packages…</div>}
+      {state === 'ready' && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {packages.map((pkg) => (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -76,6 +92,7 @@ export default function PackagesTab() {
             key={pkg.id}
             className="border border-slate-100 rounded-2xl overflow-hidden hover:shadow-md transition-shadow"
           >
+            {pkg.image_url && <img src={pkg.image_url} alt="" loading="lazy" className="h-36 w-full object-cover" />}
             <div className="p-5">
               <div className="flex items-start justify-between mb-3">
                 <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
@@ -84,14 +101,17 @@ export default function PackagesTab() {
                   {pkg.status === 'active' ? 'Active' : 'Inactive'}
                 </span>
                 <div className="flex items-center gap-1">
+                  {pkg.featured && <span className="mr-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">Featured</span>}
                   <button
                     onClick={() => openEditForm(pkg)}
                     className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
                   >
                     <Pencil size={14} />
                   </button>
-                  <button
-                    onClick={() => handleDelete(pkg.id)}
+                    <button
+                    onClick={() => handleDelete(pkg)}
+                      aria-label={`Archive ${pkg.name} from customer pages`}
+                      title="Archive from customer pages"
                     className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
                   >
                     <Trash2 size={14} />
@@ -119,14 +139,14 @@ export default function PackagesTab() {
 
               <div className="flex items-baseline justify-between pt-3 border-t border-slate-100">
                 <span className="text-xs text-slate-400">From</span>
-                <span className="text-lg font-bold text-slate-800">${pkg.price}</span>
+                <span className="text-lg font-bold text-slate-800">Rs. {Number(pkg.price).toLocaleString()}</span>
               </div>
             </div>
           </motion.div>
         ))}
-      </div>
+      </div>}
 
-      {packages.length === 0 && (
+      {state === 'ready' && packages.length === 0 && (
         <div className="text-center py-16 text-slate-500 text-sm">
           No trek packages yet. Click "Add Package" to create one.
         </div>
@@ -137,6 +157,8 @@ export default function PackagesTab() {
         initialData={editingPackage}
         onClose={() => setFormOpen(false)}
         onSave={handleSave}
+        saving={saving}
+        error={formError}
       />
     </div>
   );

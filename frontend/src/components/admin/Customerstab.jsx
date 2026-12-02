@@ -13,8 +13,8 @@ export default function CustomersTab({ customers, onSelectCustomer }) {
   return (
     <div>
       {/* Search bar */}
-      <div className="px-6 py-4 border-b border-slate-100">
-        <div className="relative max-w-xs">
+      <div className="px-4 sm:px-6 py-4 border-b border-slate-100">
+        <div className="relative w-full sm:max-w-xs">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -26,14 +26,14 @@ export default function CustomersTab({ customers, onSelectCustomer }) {
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
               <th className="px-6 py-4 font-semibold">Customer</th>
               <th className="px-6 py-4 font-semibold">Country</th>
               <th className="px-6 py-4 font-semibold">Total Treks</th>
-              <th className="px-6 py-4 font-semibold">Total Spend</th>
+              <th className="px-6 py-4 font-semibold">Booking Value</th>
               <th className="px-6 py-4 font-semibold">Last Trek</th>
               <th className="px-6 py-4 font-semibold">Type</th>
               <th className="px-6 py-4 font-semibold text-right">Action</th>
@@ -88,6 +88,45 @@ export default function CustomersTab({ customers, onSelectCustomer }) {
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile cards */}
+      <div className="divide-y divide-slate-100 md:hidden">
+        {filtered.length === 0 ? (
+          <p className="px-5 py-12 text-center text-sm text-slate-500">
+            No customers match "{query}".
+          </p>
+        ) : (
+          filtered.map((customer) => (
+            <div key={customer.id} className="p-4 sm:p-5 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs font-bold shrink-0">
+                    {customer.name.split(' ').map(n => n[0]).join('')}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 truncate">{customer.name}</p>
+                    <p className="text-xs text-slate-500 truncate">{customer.email}</p>
+                  </div>
+                </div>
+                <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                  customer.type === 'returning' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'
+                }`}>
+                  {customer.type === 'returning' ? 'Returning' : 'New'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <span>{customer.totalTreks} trek{customer.totalTreks === 1 ? '' : 's'} · {customer.totalSpend}</span>
+                <button
+                  onClick={() => onSelectCustomer(customer)}
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                >
+                  View
+                </button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

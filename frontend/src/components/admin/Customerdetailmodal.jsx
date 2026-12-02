@@ -90,7 +90,7 @@ export default function CustomerDetailModal({ customer, onClose }) {
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Trek History</h3>
               <div className="space-y-3">
                 {customer.history.map((trip, idx) => (
-                  <div key={idx} className="flex items-center justify-between bg-slate-50 rounded-xl p-4">
+                  <div key={idx} className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl p-4">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                         <Mountain size={16} />

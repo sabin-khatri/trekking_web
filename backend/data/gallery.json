@@ -1,0 +1,8 @@
+[
+  {"id":"1","src":"/img/everest.jpg","alt":"Everest Base Camp Trek","description":"The iconic trek to the base of the world's highest mountain.","category":"trek","createdAt":"2024-01-01T00:00:00.000Z"},
+  {"id":"2","src":"/img/annapurna.jpg","alt":"Annapurna Circuit","description":"One of the world's greatest trekking routes.","category":"trek","createdAt":"2024-01-01T00:00:00.000Z"},
+  {"id":"3","src":"/img/langtang.webp","alt":"Langtang Valley","description":"The valley of glaciers — peaceful and scenic.","category":"landscape","createdAt":"2024-01-01T00:00:00.000Z"},
+  {"id":"4","src":"/img/poonhill.webp","alt":"Poon Hill Sunrise","description":"Famous golden sunrise over the Annapurna range.","category":"landscape","createdAt":"2024-01-01T00:00:00.000Z"},
+  {"id":"5","src":"/img/manaslu.jpeg","alt":"Manaslu Circuit","description":"Remote and rugged — Nepal's best-kept trekking secret.","category":"trek","createdAt":"2024-01-01T00:00:00.000Z"},
+  {"id":"6","src":"/img/img2.jpg","alt":"Himalayan Culture","description":"Traditional villages and warm Nepali hospitality.","category":"culture","createdAt":"2024-01-01T00:00:00.000Z"}
+]

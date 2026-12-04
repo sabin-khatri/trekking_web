@@ -4,15 +4,23 @@ const message = (action) => ({ message: `Too many ${action} attempts. Please try
 
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10,
+  max: 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: message('login'),
 });
 
+export const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: message('session refresh'),
+});
+
 export const customerAuthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 12,
+  max: 6,
   standardHeaders: true,
   legacyHeaders: false,
   message: message('account sign-in/registration'),

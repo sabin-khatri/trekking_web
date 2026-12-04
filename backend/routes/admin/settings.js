@@ -8,9 +8,9 @@ const router = Router();
 // GET /api/admin/settings
 router.get('/', requireAdmin, async (req, res, next) => {
   try {
-    const admin = await Admin.findById(req.admin.sub).select('full_name email notification_preferences');
+    const admin = await Admin.findById(req.admin.sub).select('full_name email notification_preferences totp_enabled');
     if (!admin) return res.status(404).json({ message: 'Admin account was not found.' });
-    return res.json({ name: admin.full_name, email: admin.email, notifications: admin.notification_preferences });
+    return res.json({ name: admin.full_name, email: admin.email, notifications: admin.notification_preferences, two_factor_enabled: admin.totp_enabled });
   } catch (error) {
     return next(error);
   }
@@ -60,8 +60,11 @@ router.patch('/password', requireAdmin, async (req, res, next) => {
       return res.status(401).json({ message: 'Current password is incorrect.' });
     }
     admin.password_hash = await bcrypt.hash(newPassword, 12);
+    admin.token_version += 1;
+    admin.refresh_tokens = [];
     await admin.save();
-    return res.json({ success: true, message: 'Password updated. Use the new password next time you sign in.' });
+    res.clearCookie('apex_admin_refresh', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax', path: '/api/auth' });
+    return res.json({ success: true, reauthenticate: true, message: 'Password updated. Sign in again with your new password.' });
   } catch (error) {
     return next(error);
   }

@@ -48,7 +48,7 @@ router.patch('/:id', requireAdmin, async (req, res, next) => {
       if (duplicate) return res.status(409).json({ message: 'A trek package with this name already exists.' });
     }
 
-    const editableFields = ['name', 'region', 'duration', 'difficulty', 'price', 'maxGroupSize', 'status', 'description', 'image_url', 'max_altitude', 'featured', 'itinerary', 'sort_order'];
+    const editableFields = ['name', 'region', 'duration', 'difficulty', 'price', 'maxGroupSize', 'status', 'description', 'image_url', 'max_altitude', 'featured', 'itinerary', 'sort_order', 'route_geojson', 'waypoints', 'guide_contact'];
     for (const field of editableFields) {
       if (Object.hasOwn(req.body, field)) {
         packageRecord[field] = ['price', 'maxGroupSize', 'sort_order'].includes(field) ? Number(req.body[field]) : req.body[field];

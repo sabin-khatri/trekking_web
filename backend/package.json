@@ -5,18 +5,41 @@
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js",
-    "db:create-admin": "node create-admin.js"
+    "db:create-admin": "node create-admin.js",
+    "db:backup": "node scripts/backup-mongodb.js",
+    "lint": "eslint .",
+    "build": "node --check app.js && node --check index.js",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@sentry/node": "^11.21.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-mongo-sanitize": "^2.2.0",
     "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
+    "marked": "^18.4.0",
     "mongoose": "^8.9.5",
+    "multer": "^2.5.0",
     "nodemailer": "^10.6.1",
+    "otplib": "^13.6.0",
+    "pdfkit": "^0.21.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "qrcode": "^1.5.4",
+    "sanitize-html": "^2.18.2",
+    "sharp": "^0.35.6",
+    "stripe": "^23.2.0",
     "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }

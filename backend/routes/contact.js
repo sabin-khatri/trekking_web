@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import nodemailer from 'nodemailer';
 import { contactLimiter } from '../middleware/rateLimiter.js';
+import logger from '../logger.js';
 import { cleanString } from '../middleware/sanitize.js';
+import { requireTurnstile } from '../middleware/turnstile.js';
 
 const router = Router();
 
@@ -18,7 +20,7 @@ function createTransport() {
 }
 
 // POST /api/contact
-router.post('/', contactLimiter, async (req, res, next) => {
+router.post('/', contactLimiter, requireTurnstile, async (req, res, next) => {
   try {
     const name = cleanString(req.body?.name || '', 160);
     const email = String(req.body?.email || '').trim().toLowerCase();
@@ -63,11 +65,11 @@ router.post('/', contactLimiter, async (req, res, next) => {
           text,
         });
       } catch (mailError) {
-        console.error('Contact form email failed:', mailError.message);
+        req.log.error({ err: mailError }, 'Contact form email failed');
         return res.status(503).json({ message: 'We could not deliver your message right now. Please use the phone or WhatsApp number instead.' });
       }
     } else {
-      console.log(`[Contact Form] From: ${name} <${email}> | Subject: ${subject || '(none)'} | Message: ${message.slice(0, 100)}...`);
+      logger.warn('Contact form received without configured SMTP; no email was sent');
     }
 
     return res.json({ success: true, message: 'Your message has been sent. We will get back to you soon!' });

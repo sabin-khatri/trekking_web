@@ -7,8 +7,16 @@ import { requireCustomer } from '../customerAuth.js';
 import { customerAuthLimiter } from '../middleware/rateLimiter.js';
 import { cleanString } from '../middleware/sanitize.js';
 import { sendCustomerPasswordResetEmail, sendCustomerVerificationEmail } from '../notifications.js';
+import { requireTurnstile } from '../middleware/turnstile.js';
+import { generateBookingInvoice } from '../invoice.js';
+import logger from '../logger.js';
+import multer from 'multer';
+import { randomUUID } from 'node:crypto';
+import { TrekPackage, RegionSafety } from '../db.js';
+import { storeImage, storePdf, readStoredFile } from '../mediaStorage.js';
 
 const router = Router();
+const documentUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 const preparationTaskIds = new Set(['passport', 'insurance', 'fitness', 'arrival', 'gear', 'medical', 'permits', 'final-pack']);
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 const normalizedEmail = (value) => String(value || '').trim().toLowerCase();
@@ -24,10 +32,15 @@ async function issueVerification(customer) {
   customer.email_verification_token_hash = hashToken(token);
   customer.email_verification_expires_at = new Date(Date.now() + 24 * 60 * 60 * 1000);
   await customer.save();
-  return sendCustomerVerificationEmail(customer, token);
+  try {
+    return await sendCustomerVerificationEmail(customer, token);
+  } catch (error) {
+    logger.error({ err: error }, 'Customer verification email failed');
+    return { status: 'failed' };
+  }
 }
 
-router.post('/register', customerAuthLimiter, async (req, res, next) => {
+router.post('/register', customerAuthLimiter, requireTurnstile, async (req, res, next) => {
   try {
     const name = cleanString(req.body?.name || '', 120);
     const email = normalizedEmail(req.body?.email);
@@ -53,8 +66,8 @@ router.post('/register', customerAuthLimiter, async (req, res, next) => {
 router.post('/resend-verification', customerAuthLimiter, async (req, res, next) => {
   try {
     const customer = await Customer.findOne({ email: normalizedEmail(req.body?.email) });
-    if (customer && !customer.email_verified_at) await issueVerification(customer);
-    return res.json({ success: true, message: 'If the account needs verification, a new email has been sent.' });
+    const delivery = customer && !customer.email_verified_at ? await issueVerification(customer) : { status: 'sent' };
+    return res.json({ success: true, email_delivery: delivery.status, message: 'If the account needs verification, a new email has been sent.' });
   } catch (error) { return next(error); }
 });
 
@@ -129,6 +142,52 @@ router.get('/bookings', requireCustomer, async (req, res, next) => {
   try {
     const bookings = await Booking.find({ customer_id: req.customer.id }).select('booking_reference trek_name start_date travelers grand_total paid_amount payment_status status created_at prep_completed_tasks').sort({ created_at: -1 }).limit(100).lean();
     return res.json(bookings);
+  } catch (error) { return next(error); }
+});
+
+router.get('/bookings/:id/trip', requireCustomer, async (req, res, next) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, customer_id: req.customer.id }).lean();
+    if (!booking) return res.status(404).json({ message: 'Booking was not found.' });
+    const trek = await TrekPackage.findOne({ name: booking.trek_name }).select('itinerary guide_contact region').lean();
+    const safety = trek?.region ? await RegionSafety.findOne({ region: trek.region }).select('region emergency_contacts hospitals rescue_details').lean() : null;
+    return res.json({ itinerary: trek?.itinerary || [], guide_contact: trek?.guide_contact || null, safety, permits: booking.permit_statuses || [], documents: (booking.private_documents || []).map(({ document_id, label, original_name, content_type, uploaded_at }) => ({ document_id, label, original_name, content_type, uploaded_at })), payments: (booking.payment_attempts || []).map(({ provider, amount, currency, status, created_at, completed_at }) => ({ provider, amount, currency, status, created_at, completed_at })), preparation: booking.prep_completed_tasks || [] });
+  } catch (error) { return next(error); }
+});
+
+router.post('/bookings/:id/documents', requireCustomer, documentUpload.single('document'), async (req, res, next) => {
+  try {
+    const label = String(req.body?.label || '').trim().toLowerCase();
+    if (!['passport', 'insurance', 'permit'].includes(label)) return res.status(400).json({ message: 'Choose passport, insurance, or permit.' });
+    if (!req.file) return res.status(400).json({ message: 'Choose a PDF or image file.' });
+    const booking = await Booking.findOne({ _id: req.params.id, customer_id: req.customer.id });
+    if (!booking) return res.status(404).json({ message: 'Booking was not found.' });
+    let stored;
+    if (req.file.mimetype === 'application/pdf' && req.file.buffer.subarray(0, 5).toString() === '%PDF-') stored = await storePdf(req.file.buffer);
+    else if (req.file.mimetype.startsWith('image/')) stored = await storeImage(req.file.buffer, 'private', { maxWidth: 2400 });
+    else return res.status(400).json({ message: 'Only valid PDF and image documents are accepted.' });
+    const document = { document_id: randomUUID(), label, original_name: req.file.originalname.replace(/[\\/]/g, '').replace(/[\p{Cc}]/gu, '').slice(0, 160), content_type: stored.content_type, storage_name: stored.name, uploaded_at: new Date() };
+    booking.private_documents.push(document); await booking.save();
+    return res.status(201).json({ document_id: document.document_id, label, original_name: document.original_name, content_type: document.content_type, uploaded_at: document.uploaded_at });
+  } catch (error) { if (error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ message: 'Documents must be smaller than 5 MB.' }); return next(error); }
+});
+
+router.get('/bookings/:id/documents/:documentId', requireCustomer, async (req, res, next) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, customer_id: req.customer.id }).select('private_documents').lean();
+    const document = booking?.private_documents?.find((item) => item.document_id === req.params.documentId);
+    if (!document) return res.status(404).json({ message: 'Document was not found.' });
+    const contents = await readStoredFile(document.storage_name);
+    return res.type(document.content_type).set({ 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="${document.document_id}.${document.content_type === 'application/pdf' ? 'pdf' : 'webp'}"`, 'X-Content-Type-Options': 'nosniff' }).send(contents);
+  } catch (error) { return next(error); }
+});
+
+router.get('/bookings/:id/invoice', requireCustomer, async (req, res, next) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, customer_id: req.customer.id });
+    if (!booking) return res.status(404).json({ message: 'Booking was not found.' });
+    const invoice = await generateBookingInvoice(booking);
+    return res.type('application/pdf').set({ 'Content-Disposition': `attachment; filename="apex-receipt-${booking.booking_reference}.pdf"`, 'Cache-Control': 'private, no-store' }).send(invoice);
   } catch (error) { return next(error); }
 });
 

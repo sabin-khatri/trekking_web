@@ -4,7 +4,7 @@ import mongoSanitize from 'express-mongo-sanitize';
 export const sanitizeInputs = mongoSanitize({
   replaceWith: '_',
   onSanitize: ({ req, key }) => {
-    console.warn(`Sanitized potentially malicious input in req.${key} from ${req.ip}`);
+    req.log?.warn({ requestId: req.id, key }, 'Sanitized potentially malicious input');
   },
 });
 

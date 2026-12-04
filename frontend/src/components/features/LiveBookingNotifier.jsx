@@ -69,7 +69,7 @@ export default function LiveBookingNotifier() {
   }, []);
 
   return (
-    <div className="fixed bottom-6 left-6 z-[99999] pointer-events-none max-w-sm">
+    <div className="fixed bottom-20 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto z-[99999] pointer-events-none sm:max-w-sm">
       <AnimatePresence>
         {activeNotification && (
           <motion.div

@@ -65,7 +65,7 @@ export default function GearChecklist() {
           <p className="text-slate-600 mt-2">Check off items as you pack for your Himalayan adventure.</p>
         </div>
         
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 min-w-[200px]">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 w-full md:w-auto md:min-w-[220px]">
           <div className="flex justify-between text-sm font-bold mb-2">
             <span className="text-slate-700">Packing Progress</span>
             <span className="text-forest-600">{progress}%</span>

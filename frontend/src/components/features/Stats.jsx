@@ -43,9 +43,9 @@ function Counter({ value, suffix, milestone }) {
 
 export default function Stats() {
   return (
-    <section className="py-20 bg-green-700 text-white">
+    <section className="py-16 sm:py-20 bg-green-700 text-white">
       <div className="container mx-auto px-4 max-w-6xl">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 md:gap-12">
           {stats.map((stat, index) => {
             const Icon = stat.icon;
             return (
@@ -57,13 +57,13 @@ export default function Stats() {
                 transition={{ delay: index * 0.1, duration: 0.5 }}
                 className="flex flex-col items-center text-center"
               >
-                <div className="w-16 h-16 rounded-2xl bg-white/10 flex items-center justify-center mb-6 backdrop-blur-sm">
-                  <Icon size={32} className="text-green-100" />
+                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white/10 flex items-center justify-center mb-4 sm:mb-6 backdrop-blur-sm">
+                  <Icon size={28} className="text-green-100" />
                 </div>
-                <h4 className="text-4xl md:text-5xl font-extrabold mb-2 tracking-tight text-white">
+                <h4 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-1.5 sm:mb-2 tracking-tight text-white">
                   <Counter value={stat.value} suffix={stat.suffix} milestone={stat.milestone} />
                 </h4>
-                <p className="text-green-100 font-medium text-lg">{stat.label}</p>
+                <p className="text-green-100 font-medium text-sm sm:text-base md:text-lg">{stat.label}</p>
               </motion.div>
             );
           })}

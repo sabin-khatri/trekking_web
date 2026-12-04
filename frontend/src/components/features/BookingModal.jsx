@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { fetchTrekDepartures, submitBooking } from '../../services/api';
+import { fetchBookingAddons, fetchTrekDepartures, joinWaitlist, submitBooking, validatePromoCode } from '../../services/api';
 import { useToast } from '../ToastContext';
 import { useTreks } from '../../hooks/useTreks';
 import { X, ChevronRight, ChevronLeft, Check, Calendar, Users, Shield, Plus, Briefcase, Home, Clock, Info } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getCustomerProfile, getCustomerToken } from '../../services/customerAuth';
+import TurnstileWidget from '../common/TurnstileWidget';
+import { useCurrency } from '../currency';
 
 const STEPS = [
   { id: 1, label: 'Confirm Trek' },
@@ -15,17 +17,11 @@ const STEPS = [
   { id: 5, label: 'Review & Request' }
 ];
 
-const ADDONS_LIST = [
-  { id: 'porter', name: 'Personal Porter Service', price: 15000, description: 'Carry up to 15kg of your main baggage throughout the trek.', icon: Briefcase, type: 'flat' },
-  { id: 'room', name: 'Private Room Upgrade', price: 8000, description: 'Single room supplement in tea houses where available.', icon: Home, type: 'per_person' },
-  { id: 'acclimatization', name: 'Extra Acclimatization Day', price: 10000, description: 'Additional day with guide for safer adaptation to high altitude.', icon: Clock, type: 'flat' },
-  { id: 'gear', name: 'Premium Gear Rental', price: 5000, description: 'Includes high-altitude sleeping bag and down jacket.', icon: Shield, type: 'per_person' }
-];
-
 export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const { treks } = useTreks();
+  const { formatNpr, seasonal_discount_percent: seasonalPercent, seasonal_months: seasonalMonths } = useCurrency();
 
   // ✅ SABAI HOOKS YAHA — early return bhanda AGADI (Rules of Hooks fix)
   const [currentStep, setCurrentStep] = useState(1);
@@ -38,17 +34,21 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
     name: '',
     email: '',
     phone: '',
+    country: '',
     message: '',
-    addons: {
-      porter: false,
-      room: false,
-      acclimatization: false,
-      gear: false
-    },
+    addons: {},
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [departureOptions, setDepartureOptions] = useState({ configured: false, dates: [] });
+  const [addonOptions, setAddonOptions] = useState([]);
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoMessage, setPromoMessage] = useState('');
+  const [waitlistMessage, setWaitlistMessage] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -59,10 +59,21 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
     return () => { active = false; };
   }, [selectedTrek?.name]);
 
+  useEffect(() => {
+    let active = true;
+    if (!selectedTrek?.name) return undefined;
+    fetchBookingAddons(selectedTrek.id || selectedTrek.name)
+      .then((rows) => { if (active) setAddonOptions(rows.map((item) => ({ ...item, id: item.key, type: item.billing, icon: Briefcase }))); })
+      .catch(() => { if (active) setAddonOptions([]); });
+    return () => { active = false; };
+  }, [selectedTrek?.id, selectedTrek?.name]);
+
   // Keep selectedTrek in sync if initialTrek changes
   useEffect(() => {
     if (initialTrek) {
       setSelectedTrek(initialTrek);
+      setFormData((previous) => ({ ...previous, addons: {} }));
+      setAppliedPromo(null);
     }
   }, [initialTrek]);
 
@@ -100,7 +111,7 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
 
   const handleTrekChange = (e) => {
     const found = treks.find(t => t.name === e.target.value);
-    if (found) setSelectedTrek(found);
+    if (found) { setSelectedTrek(found); setFormData((prev) => ({ ...prev, addons: {} })); setAppliedPromo(null); setPromoInput(''); }
   };
 
   const handleDataChange = (e) => {
@@ -123,19 +134,20 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
   const numTravelers = parseInt(formData.travelers, 10) || 1;
   const baseTotal = basePricePerPerson * numTravelers;
 
-  // Group discounts: 5% for 3-5 pax, 10% for 6+ pax
-  let discountPercentage = 0;
-  if (numTravelers >= 6) {
-    discountPercentage = 10;
-  } else if (numTravelers >= 3) {
-    discountPercentage = 5;
-  }
-  const discountAmount = Math.round((baseTotal * discountPercentage) / 100);
-  const baseAfterDiscount = baseTotal - discountAmount;
+  // Display estimate. The backend recalculates the final quote.
+  const dateToDeparture = formData.startDate ? (Date.parse(`${formData.startDate}T00:00:00Z`) - Date.now()) / 86400000 : 0;
+  const month = Number(formData.startDate.slice(5, 7));
+  const automaticDiscounts = [
+    ...(numTravelers >= 4 ? [{ label: 'Group discount', percent: numTravelers >= 6 ? 10 : 5 }] : []),
+    ...(dateToDeparture >= 90 ? [{ label: 'Early-bird discount', percent: 5 }] : []),
+    ...(seasonalMonths.includes(month) && seasonalPercent > 0 ? [{ label: 'Seasonal discount', percent: seasonalPercent }] : []),
+  ];
+  let baseAfterDiscount = baseTotal;
+  automaticDiscounts.forEach((discount) => { discount.amount = Math.round(baseAfterDiscount * discount.percent / 100); baseAfterDiscount -= discount.amount; });
 
   // Addons total
   let addonsTotal = 0;
-  ADDONS_LIST.forEach(addon => {
+  addonOptions.forEach(addon => {
     if (formData.addons[addon.id]) {
       if (addon.type === 'per_person') {
         addonsTotal += addon.price * numTravelers;
@@ -145,7 +157,22 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
     }
   });
 
-  const grandTotal = baseAfterDiscount + addonsTotal;
+  const promoDiscount = appliedPromo ? appliedPromo.type === 'percentage' ? Math.round(baseAfterDiscount * appliedPromo.value / 100) : Math.min(baseAfterDiscount, appliedPromo.value) : 0;
+  const grandTotal = baseAfterDiscount - promoDiscount + addonsTotal;
+  const selectedDeparture = departureOptions.dates.find((item) => item.start_date === formData.startDate);
+
+  const handleApplyPromo = async () => {
+    try { const promo = await validatePromoCode(promoInput, selectedTrek.id || selectedTrek.name); setAppliedPromo(promo); setPromoMessage(`Code ${promo.code} applied.`); }
+    catch (error) { setAppliedPromo(null); setPromoMessage(error.message); }
+  };
+
+  const handleJoinWaitlist = async () => {
+    try {
+      await joinWaitlist({ trek: selectedTrek.id || selectedTrek.name, start_date: formData.startDate, travelers: numTravelers, customer_name: formData.name, customer_email: formData.email, captcha_token: captchaToken });
+      setWaitlistMessage('You are on the waitlist. We will email you if seats open.');
+      setCaptchaToken(''); setCaptchaResetKey((key) => key + 1);
+    } catch (error) { setWaitlistMessage(error.message); setCaptchaToken(''); setCaptchaResetKey((key) => key + 1); }
+  };
 
   const validateStep = () => {
     if (currentStep === 1) {
@@ -159,6 +186,10 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
       const maximumGroupSize = Number(selectedTrek?.maxGroupSize) || 20;
       if (numTravelers < 1 || numTravelers > Math.min(maximumGroupSize, 20)) {
         addToast(`This trek accepts 1 to ${Math.min(maximumGroupSize, 20)} travelers per booking.`, 'error');
+        return false;
+      }
+      if (selectedDeparture && selectedDeparture.available < numTravelers) {
+        addToast('This departure is full for your group. Join the waitlist below.', 'info');
         return false;
       }
       return true;
@@ -196,6 +227,10 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateStep()) return;
+    if (!termsAccepted) {
+      addToast('Please accept the booking terms and cancellation policy to continue.', 'error');
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -204,14 +239,17 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
         startDate: formData.startDate,
         travelers: numTravelers,
         addons: Object.keys(formData.addons).filter(key => formData.addons[key]),
+        promoCode: appliedPromo?.code || '',
         customerName: formData.name,
         customerEmail: formData.email,
         customerPhone: formData.phone,
+        customerCountry: formData.country,
         message: formData.message,
         grandTotal,
+        termsAccepted,
       };
 
-      const result = await submitBooking(summaryPayload, await getCustomerToken());
+      const result = await submitBooking(summaryPayload, await getCustomerToken(), captchaToken);
       localStorage.setItem('has_booked', 'true');
       const emailStatus = result.notification?.email;
       addToast(
@@ -225,6 +263,8 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
       onClose();
       navigate('/booking-status', { state: { bookingReference: result.booking_reference, bookingEmailDelivery: emailStatus } });
     } catch (error) {
+      setCaptchaToken('');
+      setCaptchaResetKey((previous) => previous + 1);
       addToast(
         error.message?.includes('not configured')
           ? 'Online booking is not connected yet. Please use WhatsApp to send your request.'
@@ -391,7 +431,7 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                           {departureOptions.configured ? <>
                             <select required name="startDate" value={formData.startDate} onChange={handleDataChange} className="base-form-input">
                               <option value="">Choose an available date</option>
-                              {departureOptions.dates.map((item) => <option key={item.start_date} value={item.start_date}>{new Date(`${item.start_date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · {item.available} seats left</option>)}
+                              {departureOptions.dates.map((item) => <option key={item.start_date} value={item.start_date}>{new Date(`${item.start_date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · {item.available ? `${item.available} seats left` : item.is_open ? 'Full — waitlist available' : 'Closed — waitlist available'}</option>)}
                             </select>
                             {!departureOptions.dates.length && <p className="mt-1 text-xs text-amber-800">No scheduled dates currently have seats available. Contact us to arrange a date.</p>}
                           </> : <input
@@ -403,6 +443,14 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                             onChange={handleDataChange}
                             className="base-form-input"
                           />}
+                          {selectedDeparture && selectedDeparture.available < numTravelers && <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                            <p className="text-sm font-semibold text-amber-950">This date does not have enough seats for your group. Join the waitlist.</p>
+                            <label className="sr-only" htmlFor="waitlist-name">Your name</label><input id="waitlist-name" value={formData.name} onChange={(event) => setFormData((prev) => ({ ...prev, name: event.target.value }))} placeholder="Full name" className="base-form-input" />
+                            <label className="sr-only" htmlFor="waitlist-email">Email address</label><input id="waitlist-email" type="email" value={formData.email} onChange={(event) => setFormData((prev) => ({ ...prev, email: event.target.value }))} placeholder="Email address" className="base-form-input" />
+                            <TurnstileWidget onVerify={setCaptchaToken} resetKey={captchaResetKey} />
+                            <button type="button" onClick={handleJoinWaitlist} disabled={formData.name.trim().length < 2 || !/\S+@\S+\.\S+/.test(formData.email) || (import.meta.env.PROD && !captchaToken)} className="rounded-lg bg-amber-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Join waitlist</button>
+                            {waitlistMessage && <p role="status" className="text-xs text-amber-950">{waitlistMessage}</p>}
+                          </div>}
                         </div>
 
                         <div>
@@ -426,7 +474,7 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                       <div className="p-4 rounded-2xl border space-y-2" style={{ backgroundColor: 'var(--color-parchment)', borderColor: 'color-mix(in srgb, var(--color-juniper) 15%, transparent)' }}>
                         <div className="flex justify-between text-sm text-slate-600">
                           <span>Base rate per person:</span>
-                          <span className="font-semibold text-slate-800">Rs. {basePricePerPerson.toLocaleString()}</span>
+                          <span className="font-semibold text-slate-800">{formatNpr(basePricePerPerson)}</span>
                         </div>
                         <div className="flex justify-between text-sm text-slate-600">
                           <span>Travelers:</span>
@@ -435,15 +483,10 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                         <hr className="border-slate-200" />
                         <div className="flex justify-between text-sm text-slate-700 font-semibold">
                           <span>Subtotal:</span>
-                          <span>Rs. {baseTotal.toLocaleString()}</span>
+                          <span>{formatNpr(baseTotal)}</span>
                         </div>
 
-                        {discountPercentage > 0 && (
-                          <div className="flex justify-between text-xs text-green-700 font-semibold bg-green-50 p-2 rounded-lg">
-                            <span>Group Discount ({discountPercentage}%):</span>
-                            <span>- Rs. {discountAmount.toLocaleString()}</span>
-                          </div>
-                        )}
+                        {automaticDiscounts.map((discount) => <div key={discount.label} className="flex justify-between text-xs text-green-700 font-semibold bg-green-50 p-2 rounded-lg"><span>{discount.label} ({discount.percent}%):</span><span>- {formatNpr(discount.amount)}</span></div>)}
                       </div>
                     </div>
                   )}
@@ -457,7 +500,7 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                       </div>
 
                       <div className="grid grid-cols-1 gap-3">
-                        {ADDONS_LIST.map((addon) => {
+                        {addonOptions.map((addon) => {
                           const Icon = addon.icon;
                           const isSelected = formData.addons[addon.id];
                           return (
@@ -479,8 +522,8 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{addon.description}</p>
                               </div>
                               <div className="text-right shrink-0">
-                                <div className="text-sm font-bold text-slate-800">Rs. {addon.price.toLocaleString()}</div>
-                                <div className="text-[10px] text-slate-400">{addon.type === 'per_person' ? '/ person' : '/ group'}</div>
+                                <div className="text-sm font-bold text-slate-800">{formatNpr(addon.price)}</div>
+                              <div className="text-[10px] text-slate-400">{addon.type === 'per_person' ? '/ person' : '/ group'}</div>
                               </div>
                             </button>
                           );
@@ -535,6 +578,8 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                           </div>
                         </div>
 
+                        <div><label className="base-form-label">Country of residence (optional)</label><input maxLength="80" name="country" value={formData.country} onChange={handleDataChange} placeholder="e.g. Nepal" className="base-form-input" /></div>
+
                         <div>
                           <label className="base-form-label">Special Requirements / Message</label>
                           <textarea
@@ -571,7 +616,7 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                             {Object.keys(formData.addons).filter(k => formData.addons[k]).length === 0 ? (
                               <li className="text-slate-400 list-none pl-0 italic">None</li>
                             ) : (
-                              ADDONS_LIST.filter(a => formData.addons[a.id]).map(a => (
+                              addonOptions.filter(a => formData.addons[a.id]).map(a => (
                                 <li key={a.id}>{a.name}</li>
                               ))
                             )}
@@ -585,37 +630,44 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                       {/* Pricing summary */}
                       <div className="border border-slate-200 rounded-2xl p-5 space-y-2.5 bg-white">
                         <div className="flex justify-between text-slate-600 text-sm">
-                          <span>Base Price ({numTravelers} x Rs. {basePricePerPerson.toLocaleString()}):</span>
-                          <span className="font-semibold text-slate-800">Rs. {baseTotal.toLocaleString()}</span>
+                          <span>Base Price ({numTravelers} x {formatNpr(basePricePerPerson)}):</span>
+                          <span className="font-semibold text-slate-800">{formatNpr(baseTotal)}</span>
                         </div>
 
-                        {discountPercentage > 0 && (
-                          <div className="flex justify-between text-green-700 text-xs font-semibold bg-green-50 p-2 rounded-lg">
-                            <span>Group Discount ({discountPercentage}%):</span>
-                            <span>- Rs. {discountAmount.toLocaleString()}</span>
-                          </div>
-                        )}
+                        {automaticDiscounts.map((discount) => <div key={discount.label} className="flex justify-between text-green-700 text-xs font-semibold bg-green-50 p-2 rounded-lg"><span>{discount.label} ({discount.percent}%):</span><span>- {formatNpr(discount.amount)}</span></div>)}
 
-                        {ADDONS_LIST.filter(a => formData.addons[a.id]).map(a => (
+                        {addonOptions.filter(a => formData.addons[a.id]).map(a => (
                           <div key={a.id} className="flex justify-between text-slate-600 text-sm">
                             <span>{a.name}:</span>
                             <span>
-                              Rs. {(a.type === 'per_person' ? a.price * numTravelers : a.price).toLocaleString()}
+                              {formatNpr(a.type === 'per_person' ? a.price * numTravelers : a.price)}
                             </span>
                           </div>
                         ))}
 
                         <hr className="border-slate-100 my-1" />
+                        <div className="flex gap-2">
+                          <label className="sr-only" htmlFor="booking-promo-code">Promo code</label>
+                          <input id="booking-promo-code" value={promoInput} onChange={(event) => { setPromoInput(event.target.value); setAppliedPromo(null); setPromoMessage(''); }} placeholder="Promo code" maxLength={40} className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+                          <button type="button" onClick={handleApplyPromo} className="rounded-lg border border-emerald-800 px-3 py-2 text-sm font-semibold text-emerald-900">Apply</button>
+                        </div>
+                        {promoMessage && <p role="status" className="text-xs text-slate-600">{promoMessage}</p>}
+                        {promoDiscount > 0 && <div className="flex justify-between text-xs font-semibold text-green-700"><span>Promo discount</span><span>- {formatNpr(promoDiscount)}</span></div>}
 
                         <div className="flex justify-between text-slate-900 font-extrabold text-lg">
                           <span>Grand Total:</span>
-                          <span className="text-emerald-700">Rs. {grandTotal.toLocaleString()}</span>
+                          <span className="text-emerald-700">{formatNpr(grandTotal)}</span>
                         </div>
                       </div>
 
                       <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950">
-                        No payment is taken with this request. Our team will review your dates and availability first. If confirmed, we will email secure eSewa links so you can choose a 20% deposit or full payment.
+                        No payment is taken with this request. Our team will review your dates and availability first. If confirmed, we will email secure payment options for a 20% deposit, full payment, or remaining balance through the configured providers.
                       </div>
+                      <label className="flex items-start gap-3 text-sm leading-6 text-slate-700">
+                        <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-emerald-800" />
+                        <span>I have read and agree to the <Link to="/terms" target="_blank" rel="noreferrer" className="font-semibold text-emerald-900 underline">Terms of Service</Link> and <Link to="/cancellation-policy" target="_blank" rel="noreferrer" className="font-semibold text-emerald-900 underline">Booking &amp; cancellation policy</Link>. <span className="text-rose-700">*</span></span>
+                      </label>
+                      <TurnstileWidget onVerify={setCaptchaToken} resetKey={captchaResetKey} />
                     </div>
                   )}
                 </motion.div>
@@ -646,7 +698,7 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !termsAccepted || (import.meta.env.PROD && !captchaToken)}
                   className="base-form-btn min-h-11 !px-3 !py-2.5 text-xs sm:min-w-[140px] sm:!px-6 sm:text-sm"
                 >
                   {isSubmitting ? 'Processing Booking...' : 'Confirm & Request Booking'}

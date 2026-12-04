@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Mountain, MapPin, Compass, TrendingUp, Info } from 'lucide-react';
 
@@ -97,6 +97,18 @@ export default function RouteMap({ trek }) {
   }, [trek]);
 
   const activePoint = waypoints.find((point) => point.day === selectedPoint?.day) || waypoints[0];
+  const selectPoint = (point) => {
+    setSelectedPoint(point);
+    if (point) window.dispatchEvent(new CustomEvent('apex-waypoint-selected', { detail: { day: point.day } }));
+  };
+  useEffect(() => {
+    const handleWaypoint = (event) => {
+      const point = waypoints.find((item) => item.day === event.detail?.day);
+      if (point) setSelectedPoint(point);
+    };
+    window.addEventListener('apex-waypoint-selected', handleWaypoint);
+    return () => window.removeEventListener('apex-waypoint-selected', handleWaypoint);
+  }, [waypoints]);
 
   // Generate cubic bezier path linking the points smoothly
   const pathD = useMemo(() => {
@@ -146,8 +158,8 @@ export default function RouteMap({ trek }) {
         </div>
 
         {/* SVG Route Visualization */}
-        <div className="w-full overflow-x-auto pb-4">
-          <div className="min-w-[760px] h-[340px] relative mx-auto select-none">
+        <div className="w-full">
+          <div className="w-full aspect-[800/340] min-h-[190px] relative mx-auto select-none">
             {/* Grid altitude guide lines */}
             <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-10 opacity-15 text-[10px] text-slate-400 font-mono pl-2">
               <div className="border-b border-slate-700 w-full pb-1">MAX ELEVATION</div>
@@ -211,7 +223,7 @@ export default function RouteMap({ trek }) {
                       cy={point.y}
                       r={isSelected ? 14 : 9}
                       className="fill-emerald-500/20 stroke-emerald-500/50 hover:stroke-emerald-400 cursor-pointer transition-all duration-300"
-                      onClick={() => setSelectedPoint(point)}
+                      onClick={() => selectPoint(point)}
                     />
                     {/* Core node */}
                     <circle
@@ -219,23 +231,23 @@ export default function RouteMap({ trek }) {
                       cy={point.y}
                       r="5"
                       className={`${isSelected ? 'fill-white' : 'fill-emerald-400'} cursor-pointer transition-all duration-300`}
-                      onClick={() => setSelectedPoint(point)}
+                      onClick={() => selectPoint(point)}
                     />
                     {/* Tiny altitude label on top of nodes */}
                     <text
                       x={point.x}
                       y={point.y - 18}
                       textAnchor="middle"
-                      className="fill-slate-300 font-bold text-[10px] font-mono pointer-events-none drop-shadow-md"
+                      className="fill-slate-300 font-bold text-sm sm:text-[11px] font-mono pointer-events-none drop-shadow-md"
                     >
                       {point.altitude}m
                     </text>
                     {/* Day text below nodes */}
                     <text
                       x={point.x}
-                      y={point.y + 22}
+                      y={point.y + 24}
                       textAnchor="middle"
-                      className="fill-slate-400 text-[10px] font-medium pointer-events-none"
+                      className="fill-slate-400 text-xs sm:text-[10px] font-medium pointer-events-none"
                     >
                       Day {point.day}
                     </text>
@@ -243,6 +255,26 @@ export default function RouteMap({ trek }) {
                 );
               })}
             </svg>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2 sm:hidden">
+            {waypoints.map((point) => {
+              const isSelected = activePoint && activePoint.day === point.day;
+              return (
+                <button
+                  key={point.day}
+                  type="button"
+                  onClick={() => selectPoint(point)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    isSelected
+                      ? 'bg-emerald-600 border-emerald-500 text-white'
+                      : 'bg-slate-900 border-slate-800 text-slate-300'
+                  }`}
+                >
+                  Day {point.day} · {point.altitude}m
+                </button>
+              );
+            })}
           </div>
         </div>
 

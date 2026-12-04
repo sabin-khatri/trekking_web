@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import { Link } from 'react-router-dom';
 import { AlertTriangle, HeartPulse, ArrowDownToLine, Droplets } from 'lucide-react';
 
 export default function SafetyGuide() {
@@ -76,14 +77,14 @@ export default function SafetyGuide() {
           <div className="relative z-10 md:flex items-center justify-between gap-8">
             <div className="md:w-2/3 mb-6 md:mb-0">
               <h4 className="text-2xl font-bold text-emerald-300 mb-2">Our Commitment to Your Safety</h4>
-              <p className="text-slate-600 text-sm">
+              <p className="text-slate-200 text-sm leading-relaxed">
                 All our guides are trained in wilderness first-aid and carry pulse oximeters to monitor your oxygen levels daily. We carry comprehensive medical kits and coordinate emergency helicopter evacuations if absolutely necessary.
               </p>
             </div>
             <div className="md:w-1/3 text-center md:text-right">
-              <a href="/contact" className="inline-block bg-emerald-500 hover:bg-emerald-400 text-forest-950 font-bold px-8 py-4 rounded-xl transition-colors">
+              <Link to="/contact" className="inline-block bg-emerald-500 hover:bg-emerald-400 text-forest-950 font-bold px-8 py-4 rounded-xl transition-colors">
                 Ask a Safety Expert
-              </a>
+              </Link>
             </div>
           </div>
         </motion.div>

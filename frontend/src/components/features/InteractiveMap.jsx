@@ -1,199 +1,295 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { MapPin, Calendar, Mountain, DollarSign, ArrowRight, Compass } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { treks } from '../../data/treks';
+import { MapContainer, Marker, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { motion, AnimatePresence } from 'motion/react';
+import { Calendar, Mountain, ArrowRight, Compass, Layers, RotateCcw, MapPin } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
+import { treks as fallbackTreks } from '../../data/treks';
+import { useTreks } from '../../hooks/useTreks';
+import { useCurrency } from '../currency';
 
-// Coordinates plotted on our custom 800x400 SVG Map of Nepal
-const mapPins = [
-  { id: 'everest-base-camp', name: 'Everest Base Camp', x: 590, y: 195, region: 'Khumbu/Everest' },
-  { id: 'annapurna-circuit', name: 'Annapurna Circuit', x: 320, y: 200, region: 'Annapurna' },
-  { id: 'langtang-valley', name: 'Langtang Valley', x: 470, y: 215, region: 'Langtang' },
-  { id: 'gokyo-lakes-trek', name: 'Gokyo Lakes', x: 570, y: 185, region: 'Khumbu/Everest' },
-  { id: 'manaslu-circuit', name: 'Manaslu Circuit', x: 400, y: 195, region: 'Manaslu' },
-  { id: 'poon-hill-trek', name: 'Poon Hill', x: 290, y: 220, region: 'Annapurna' },
-  { id: 'mardi-himal-trek', name: 'Mardi Himal', x: 305, y: 210, region: 'Annapurna' },
-  { id: 'upper-mustang-trek', name: 'Upper Mustang', x: 280, y: 120, region: 'Mustang' },
-  { id: 'kanchenjunga-base-camp', name: 'Kanchenjunga', x: 730, y: 250, region: 'Eastern Nepal' },
+const NEPAL_CENTER = [28.3949, 84.1240];
+const NEPAL_DEFAULT_ZOOM = 7;
+
+const MAP_LAYERS = {
+  satellite: {
+    label: 'Satellite',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+  },
+  terrain: {
+    label: 'Terrain',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap',
+  },
+  street: {
+    label: 'Trail Map',
+    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors',
+  },
+};
+
+const TREK_COORDINATES = [
+  { id: 'everest-base-camp', name: 'Everest Base Camp', lat: 28.0026, lng: 86.8528, region: 'Khumbu / Everest' },
+  { id: 'annapurna-circuit', name: 'Annapurna Circuit', lat: 28.7936, lng: 83.9389, region: 'Annapurna' },
+  { id: 'langtang-valley', name: 'Langtang Valley', lat: 28.2136, lng: 85.5653, region: 'Langtang' },
+  { id: 'gokyo-lakes-trek', name: 'Gokyo Lakes', lat: 27.9536, lng: 86.6934, region: 'Khumbu / Everest' },
+  { id: 'manaslu-circuit', name: 'Manaslu Circuit', lat: 28.6003, lng: 84.6967, region: 'Manaslu' },
+  { id: 'poon-hill-trek', name: 'Poon Hill', lat: 28.4004, lng: 83.6889, region: 'Annapurna' },
+  { id: 'mardi-himal-trek', name: 'Mardi Himal', lat: 28.4582, lng: 83.9301, region: 'Annapurna' },
+  { id: 'upper-mustang-trek', name: 'Upper Mustang', lat: 29.1833, lng: 83.9570, region: 'Mustang' },
+  { id: 'kanchenjunga-base-camp', name: 'Kanchenjunga', lat: 27.7025, lng: 88.0462, region: 'Eastern Nepal' },
 ];
 
-export default function InteractiveMap() {
-  const [activePin, setActivePin] = useState(null);
+function createPinIcon(isActive) {
+  return L.divIcon({
+    className: 'apex-map-pin',
+    html: `
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;width:28px;height:28px;transform:translate(-50%,-50%);">
+        <span style="position:absolute;inset:0;border-radius:9999px;background:${isActive ? 'rgba(217,154,61,0.35)' : 'rgba(16,185,129,0.28)'};"></span>
+        <span style="width:14px;height:14px;border-radius:9999px;background:${isActive ? '#D99A3D' : '#10b981'};border:2.5px solid #ffffff;box-shadow:0 2px 10px rgba(0,0,0,0.5);"></span>
+      </div>
+    `,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
 
-  // Find trek data
-  const getTrekData = (id) => {
-    return treks.find(t => t.id === id);
+function MapViewportController({ activePin, flyTick, resetTick }) {
+  const map = useMap();
+  const prefersReducedMotion = useReducedMotion();
+  const lastFlyTick = useRef(0);
+
+  useEffect(() => {
+    if (flyTick > 0 && flyTick !== lastFlyTick.current && activePin) {
+      lastFlyTick.current = flyTick;
+      map.flyTo([activePin.lat, activePin.lng], 10, {
+        animate: !prefersReducedMotion,
+        duration: 0.9,
+      });
+    }
+  }, [activePin, flyTick, map, prefersReducedMotion]);
+
+  useEffect(() => {
+    if (resetTick > 0) {
+      map.flyTo(NEPAL_CENTER, NEPAL_DEFAULT_ZOOM, {
+        animate: !prefersReducedMotion,
+        duration: 0.8,
+      });
+    }
+  }, [resetTick, map, prefersReducedMotion]);
+
+  return null;
+}
+
+export default function InteractiveMap() {
+  const { treks: loadedTreks } = useTreks();
+  const { formatNpr } = useCurrency();
+  const availableTreks = loadedTreks.length ? loadedTreks : fallbackTreks;
+
+  const [activePinId, setActivePinId] = useState('everest-base-camp');
+  const [layerKey, setLayerKey] = useState('satellite');
+  const [flyTick, setFlyTick] = useState(0);
+  const [resetTick, setResetTick] = useState(0);
+
+  const selectPin = (id) => {
+    setActivePinId(id);
+    setFlyTick((prev) => prev + 1);
+  };
+
+  const pins = useMemo(
+    () =>
+      TREK_COORDINATES.map((coord) => {
+        const trek = availableTreks.find((item) => item.id === coord.id);
+        return trek ? { ...coord, trek } : null;
+      }).filter(Boolean),
+    [availableTreks]
+  );
+
+  const activePin = pins.find((pin) => pin.id === activePinId) || pins[0] || null;
+  const activeLayer = MAP_LAYERS[layerKey] || MAP_LAYERS.satellite;
+
+  const handleResetView = () => {
+    setResetTick((prev) => prev + 1);
   };
 
   return (
-    <section className="py-24 bg-slate-900 text-white overflow-hidden relative border-t border-white/5">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,_var(--tw-gradient-stops))] from-emerald-950/20 via-slate-950 to-slate-950 z-0"></div>
-      
+    <section className="py-16 sm:py-24 bg-slate-900 text-white overflow-hidden relative border-t border-white/5">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,_var(--tw-gradient-stops))] from-emerald-950/20 via-slate-950 to-slate-950 z-0" />
+
       <div className="container mx-auto px-4 max-w-6xl relative z-10">
-        <div className="text-center mb-16">
+        <div className="text-center mb-10 sm:mb-14">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-4 border border-emerald-500/20">
-            <Compass size={12} className="animate-spin-slow" /> Geographical Guide
+            <Compass size={12} /> Geographical Guide
           </span>
-          <h2 className="text-4xl sm:text-5xl font-extrabold mb-4 text-white">Interactive Nepal Trekking Map</h2>
-          <p className="text-slate-400 text-lg max-w-2xl mx-auto font-light">
-            Locate the country's most legendary trails. Select any pin to explore routes, durations, altitudes, and booking links.
+          <h2 className="text-3xl sm:text-5xl font-extrabold mb-4 text-white">
+            Interactive Nepal Trekking Map
+          </h2>
+          <p className="text-slate-400 text-base sm:text-lg max-w-2xl mx-auto font-light">
+            Explore real Himalayan terrain across Nepal. Select any trail pin or region below to zoom in and inspect route details.
           </p>
         </div>
 
-        {/* Map Container */}
-        <div className="relative bg-slate-950/50 border border-white/10 rounded-3xl p-4 sm:p-8 shadow-2xl overflow-x-auto">
-          <div className="min-w-[800px] relative mx-auto h-[420px]">
-            
-            {/* SVG Background Path representing stylized Nepal */}
-            <svg 
-              viewBox="0 0 800 400" 
-              className="w-full h-full opacity-35 select-none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              {/* Grid lines */}
-              <defs>
-                <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1" />
-                </pattern>
-                <linearGradient id="nepalGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#064e3b" />
-                  <stop offset="50%" stopColor="#0f172a" />
-                  <stop offset="100%" stopColor="#083344" />
-                </linearGradient>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#grid)" />
-
-              {/* Stylized Nepal Shape */}
-              <path 
-                d="M 50,160 C 150,110 280,130 420,160 C 560,190 680,210 770,230 C 780,270 760,320 740,340 C 650,300 520,290 410,280 C 300,270 180,260 80,240 C 60,200 50,180 50,160 Z" 
-                fill="url(#nepalGradient)" 
-                stroke="rgba(16, 185, 129, 0.4)" 
-                strokeWidth="2.5"
-                strokeDasharray="4 2"
-              />
-
-              {/* Major Mountain Icon Decorations */}
-              <g fill="rgba(255,255,255,0.15)">
-                {/* Everest */}
-                <polygon points="585,150 595,130 605,150" />
-                <polygon points="575,155 585,120 595,155" />
-                {/* Annapurna */}
-                <polygon points="310,160 320,135 330,160" />
-                <polygon points="300,165 310,140 320,165" />
-                {/* Langtang */}
-                <polygon points="460,170 470,145 480,170" />
-              </g>
-
-              {/* Region Labels */}
-              <text x="260" y="100" fill="rgba(255,255,255,0.2)" fontSize="11" fontWeight="bold" letterSpacing="2">MUSTANG</text>
-              <text x="310" y="270" fill="rgba(255,255,255,0.2)" fontSize="11" fontWeight="bold" letterSpacing="2">ANNAPURNA</text>
-              <text x="440" y="260" fill="rgba(255,255,255,0.2)" fontSize="11" fontWeight="bold" letterSpacing="2">LANGTANG</text>
-              <text x="560" y="260" fill="rgba(255,255,255,0.2)" fontSize="11" fontWeight="bold" letterSpacing="2">KHUMBU (EVEREST)</text>
-              <text x="700" y="300" fill="rgba(255,255,255,0.2)" fontSize="11" fontWeight="bold" letterSpacing="2">EASTERN</text>
-            </svg>
-
-            {/* Pins overlay */}
-            {mapPins.map((pin) => {
-              const isActive = activePin?.id === pin.id;
-              const trek = getTrekData(pin.id);
-              if (!trek) return null;
-
-              return (
-                <div
-                  key={pin.id}
-                  className="absolute"
-                  style={{ left: `${(pin.x / 800) * 100}%`, top: `${(pin.y / 400) * 100}%` }}
+        {/* Map + Inspector Panel */}
+        <div className="bg-slate-950/70 border border-white/10 rounded-3xl p-3 sm:p-5 shadow-2xl">
+          {/* Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3 sm:mb-4">
+            <div className="flex items-center gap-1.5 bg-slate-900/90 border border-white/10 p-1 rounded-xl">
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 text-xs font-semibold text-slate-400">
+                <Layers size={13} /> Map View
+              </span>
+              {Object.entries(MAP_LAYERS).map(([key, cfg]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setLayerKey(key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    layerKey === key
+                      ? 'bg-emerald-600 text-white shadow'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
                 >
-                  {/* Pin Button */}
-                  <button
-                    onClick={() => setActivePin(isActive ? null : pin)}
-                    className="relative -translate-x-1/2 -translate-y-1/2 group cursor-pointer focus:outline-none z-20"
-                  >
-                    {/* Ripple Rings */}
-                    <span className="absolute inset-0 rounded-full h-8 w-8 -translate-x-1/4 -translate-y-1/4 bg-emerald-500/20 group-hover:bg-emerald-500/30 animate-ping"></span>
-                    <span className={`absolute inset-0 rounded-full h-4 w-4 bg-emerald-500/40 border border-emerald-400 group-hover:scale-125 transition-transform ${isActive ? 'scale-125 bg-red-500/40 border-red-400' : ''}`}></span>
-                    <MapPin 
-                      size={18} 
-                      className={`relative z-10 transition-colors duration-300 ${
-                        isActive 
-                          ? 'text-red-500 drop-shadow-[0_0_8px_rgba(239,68,68,0.7)]' 
-                          : 'text-emerald-400 group-hover:text-emerald-300 drop-shadow-[0_0_5px_rgba(16,185,129,0.5)]'
-                      }`} 
-                    />
-                  </button>
-                </div>
-              );
-            })}
+                  {cfg.label}
+                </button>
+              ))}
+            </div>
 
-            {/* Hover/Click Tooltip details card */}
-            <AnimatePresence>
-              {activePin && (() => {
-                const trek = getTrekData(activePin.id);
-                if (!trek) return null;
-                return (
+            <button
+              type="button"
+              onClick={handleResetView}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/15 bg-slate-900/80 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <RotateCcw size={13} /> Reset Nepal View
+            </button>
+          </div>
+
+          {/* Grid: Real Leaflet Map + Selected Trail Card */}
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 items-stretch">
+            <div className="relative rounded-2xl overflow-hidden border border-white/10 h-[340px] sm:h-[430px] lg:h-[470px] bg-slate-900 z-0">
+              <MapContainer
+                center={NEPAL_CENTER}
+                zoom={NEPAL_DEFAULT_ZOOM}
+                minZoom={6}
+                maxZoom={14}
+                scrollWheelZoom={false}
+                className="h-full w-full"
+                aria-label="Interactive Nepal trekking map"
+              >
+                <TileLayer key={layerKey} url={activeLayer.url} attribution={activeLayer.attribution} />
+                <MapViewportController activePin={activePin} flyTick={flyTick} resetTick={resetTick} />
+
+                {pins.map((pin) => {
+                  const isActive = activePin?.id === pin.id;
+                  return (
+                    <Marker
+                      key={pin.id}
+                      position={[pin.lat, pin.lng]}
+                      icon={createPinIcon(isActive)}
+                      eventHandlers={{
+                        click: () => selectPin(pin.id),
+                      }}
+                    >
+                      <Tooltip direction="top" offset={[0, -10]} opacity={0.95}>
+                        <span className="font-semibold text-slate-900">{pin.name}</span>
+                      </Tooltip>
+                    </Marker>
+                  );
+                })}
+              </MapContainer>
+            </div>
+
+            {/* Selected Trek Detail Card */}
+            <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-slate-900/90 p-5">
+              <AnimatePresence mode="wait">
+                {activePin && (
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.9, y: 10 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.9, y: 10 }}
-                    className="absolute bg-slate-950/80 backdrop-blur-xl border border-white/20 p-5 rounded-2xl w-72 shadow-2xl z-30"
-                    style={{
-                      left: activePin.x > 500 ? 'auto' : `${(activePin.x / 800) * 100}%`,
-                      right: activePin.x > 500 ? `${100 - (activePin.x / 800) * 100}%` : 'auto',
-                      top: activePin.y > 250 ? `${((activePin.y - 200) / 400) * 100}%` : `${((activePin.y + 20) / 400) * 100}%`,
-                    }}
+                    key={activePin.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                    className="flex flex-col h-full justify-between"
                   >
-                    {/* Header */}
-                    <div className="flex justify-between items-start gap-2 mb-3">
-                      <div>
-                        <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-md uppercase tracking-wider font-semibold">
+                    <div>
+                      <div className="relative h-40 rounded-xl overflow-hidden mb-4 border border-white/10">
+                        <img
+                          src={activePin.trek.image}
+                          alt={activePin.trek.name}
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
+                        <span className="absolute top-3 left-3 text-[10px] bg-slate-950/80 backdrop-blur text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-md uppercase tracking-wider font-semibold">
                           {activePin.region}
                         </span>
-                        <h4 className="text-white font-bold text-base mt-1.5 leading-snug">{trek.name}</h4>
+                        <span className="absolute bottom-2.5 left-3 flex items-center gap-1 text-[11px] font-mono text-slate-200">
+                          <MapPin size={12} className="text-amber-400" />
+                          {activePin.lat.toFixed(2)}° N, {activePin.lng.toFixed(2)}° E
+                        </span>
                       </div>
-                      <button 
-                        onClick={() => setActivePin(null)}
-                        className="text-slate-400 hover:text-white text-xs font-semibold px-1 rounded hover:bg-white/10"
-                      >
-                        ✕
-                      </button>
+
+                      <h3 className="text-xl font-bold text-white leading-snug">
+                        {activePin.trek.name}
+                      </h3>
+                      <p className="mt-2 text-slate-300 text-xs sm:text-sm font-light leading-relaxed line-clamp-3">
+                        {activePin.trek.description}
+                      </p>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs border-y border-white/10 py-3 my-4">
+                        <div className="flex items-center gap-1.5 text-slate-200">
+                          <Calendar size={14} className="text-emerald-400 shrink-0" />
+                          <span>{activePin.trek.duration} Days</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-slate-200">
+                          <Mountain size={14} className="text-emerald-400 shrink-0" />
+                          <span>{activePin.trek.maxAltitude || 'N/A'}</span>
+                        </div>
+                      </div>
                     </div>
 
-                    <p className="text-slate-300 text-xs font-light leading-relaxed mb-4 line-clamp-2">
-                      {trek.description}
-                    </p>
-
-                    {/* Stats */}
-                    <div className="grid grid-cols-2 gap-3 text-xs border-y border-white/5 py-2.5 mb-4">
-                      <div className="flex items-center gap-1.5 text-slate-300">
-                        <Calendar size={13} className="text-emerald-400" />
-                        <span>{trek.duration} Days</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-slate-300">
-                        <Mountain size={13} className="text-emerald-400" />
-                        <span>{trek.maxAltitude || 'N/A'}</span>
-                      </div>
-                    </div>
-
-                    {/* Price and Link */}
-                    <div className="flex justify-between items-center">
+                    <div className="flex items-center justify-between gap-3 pt-1">
                       <div>
-                        <span className="block text-[9px] text-slate-500 uppercase tracking-widest font-bold">Estimated</span>
-                        <span className="text-emerald-400 font-extrabold text-sm flex items-center">
-                          Rs. {trek.price.toLocaleString()}
+                        <span className="block text-[10px] text-slate-400 uppercase tracking-widest font-bold">
+                          Starting From
+                        </span>
+                        <span className="text-emerald-400 font-extrabold text-base">
+                          {formatNpr(activePin.trek.price)}
                         </span>
                       </div>
                       <Link
-                        to={`/packages/${trek.id}`}
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-3 py-2 rounded-xl flex items-center gap-1 transition-colors"
+                        to={`/packages/${activePin.trek.id}`}
+                        className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5 transition-colors shadow-lg"
                       >
-                        View Details <ArrowRight size={12} />
+                        View Details <ArrowRight size={14} />
                       </Link>
                     </div>
                   </motion.div>
-                );
-              })()}
-            </AnimatePresence>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
 
+          {/* Quick-Select Trail Pills */}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {pins.map((pin) => {
+              const isActive = activePin?.id === pin.id;
+              return (
+                <button
+                  key={pin.id}
+                  type="button"
+                  onClick={() => selectPin(pin.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-amber-400 border-amber-400 text-slate-950 shadow'
+                      : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-emerald-500/40 hover:text-white'
+                  }`}
+                >
+                  {pin.name}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

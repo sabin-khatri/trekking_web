@@ -8,6 +8,7 @@ import SEO from '../components/common/SEO';
 import { COMPANY } from '../config/company';
 import { IMAGES } from '../config/images';
 import { useWishlist } from '../components/WishlistContext';
+import { useCurrency } from '../components/currency';
 
 import {
   FaMountain,
@@ -50,6 +51,7 @@ const FONT_BODY = "'Public Sans', 'Inter', sans-serif";
 const FONT_MONO = "'JetBrains Mono', 'IBM Plex Mono', monospace";
 
 export default function Packages() {
+  const { formatNpr } = useCurrency();
   const { treks, loading: treksLoading, error: treksError } = useTreks();
   const [currentPage, setCurrentPage] = useState(1);
   const previousPage = useRef(currentPage);
@@ -251,7 +253,7 @@ export default function Packages() {
       />
 
       <header
-        className="relative h-[55vh] sm:h-[62vh] flex items-center justify-center text-center overflow-hidden"
+        className="relative min-h-[420px] h-[55vh] sm:h-[62vh] flex items-center justify-center text-center overflow-hidden pt-20"
         style={{ backgroundColor: INK }}
       >
         <motion.div
@@ -269,16 +271,15 @@ export default function Packages() {
         />
         <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, ${INK}D9 0%, ${INK}88 50%, ${INK}F5 100%)` }} />
 
-        <div
-          className="absolute top-28 sm:top-32 left-1/2 -translate-x-1/2 rotate-[-3deg] border-2 rounded px-4 py-1.5 z-10 sm:z-20"
-          style={{ borderColor: SAFFRON }}
-        >
-          <span style={{ fontFamily: FONT_MONO, color: SAFFRON }} className="text-[11px] tracking-[0.3em] uppercase">
-            Route Manifest
-          </span>
-        </div>
-
         <div className="relative z-10 px-5 sm:px-8 max-w-5xl mx-auto">
+          <div
+            className="inline-block rotate-[-3deg] border-2 rounded px-4 py-1.5 mb-5"
+            style={{ borderColor: SAFFRON }}
+          >
+            <span style={{ fontFamily: FONT_MONO, color: SAFFRON }} className="text-[11px] tracking-[0.3em] uppercase">
+              Route Manifest
+            </span>
+          </div>
           <motion.h1
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
@@ -353,7 +354,7 @@ export default function Packages() {
               />
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-3">
               <select
                 value={currentSort}
                 onChange={(e) => {
@@ -528,7 +529,7 @@ export default function Packages() {
                       <div className="mt-5 flex items-end justify-between flex-wrap gap-4 pt-4" style={{ borderTop: `1px dashed ${JUNIPER}44` }}>
                         <div>
                           <span style={{ fontFamily: FONT_MONO, color: CLAY }} className="text-xl sm:text-2xl font-bold">
-                            Rs. {trek.price.toLocaleString()}
+                            {formatNpr(trek.price)}
                           </span>
                           <p className="text-xs sm:text-sm" style={{ color: '#5B6660' }}>per person</p>
                         </div>
@@ -645,7 +646,7 @@ export default function Packages() {
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.94, opacity: 0, y: 10 }}
               transition={{ duration: 0.3, ease: EASE }}
-              className="rounded-xl p-6 sm:p-8 max-w-lg w-full relative"
+              className="rounded-xl p-5 sm:p-8 max-w-lg w-full relative max-h-[calc(100dvh-2rem)] overflow-y-auto"
               style={{ backgroundColor: PARCHMENT }}
               role="dialog"
               aria-modal="true"
@@ -670,7 +671,7 @@ export default function Packages() {
                   <BsCartCheck style={{ color: JUNIPER }} className="text-3xl" />
                   Your Cart
                 </h3>
-                <button aria-label="Close cart" onClick={() => setShowCartModal(false)} style={{ color: '#5B6660' }} className="text-3xl leading-none hover:opacity-70 transition-opacity">
+                <button aria-label="Close cart" onClick={() => setShowCartModal(false)} style={{ color: '#5B6660' }} className="grid h-11 w-11 place-items-center rounded-lg text-3xl leading-none hover:opacity-70 transition-opacity">
                   ×
                 </button>
               </div>
@@ -681,7 +682,7 @@ export default function Packages() {
                     <div style={{ fontFamily: FONT_DISPLAY, color: INK }} className="text-lg sm:text-xl italic">{cart.name}</div>
                     <div className="text-right">
                       <div style={{ fontFamily: FONT_MONO, color: CLAY }} className="text-xl sm:text-2xl font-bold">
-                        Rs. {cart.price.toLocaleString()}
+                        {formatNpr(cart.price)}
                       </div>
                       <button
                         onClick={removeFromCart}
@@ -702,7 +703,7 @@ export default function Packages() {
 
               <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mt-6">
                 <div style={{ fontFamily: FONT_MONO, color: INK }} className="text-lg sm:text-xl font-semibold w-full sm:w-auto text-center sm:text-left">
-                  TOTAL: <span style={{ color: CLAY }}>Rs. {cart ? cart.price.toLocaleString() : '0'}</span>
+                  TOTAL: <span style={{ color: CLAY }}>{formatNpr(cart ? cart.price : 0)}</span>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full sm:w-auto">
                   {cart && (
@@ -744,7 +745,7 @@ export default function Packages() {
         transition={{ type: 'spring', stiffness: 400, damping: 18 }}
         onClick={() => setShowCartModal(true)}
         style={{ backgroundColor: INK, color: SAFFRON }}
-        className="fixed bottom-24 right-6 sm:bottom-28 sm:right-8 p-5 sm:p-6 rounded-full shadow-2xl transition-shadow z-40"
+        className="fixed bottom-20 right-4 sm:bottom-24 sm:right-6 p-4 sm:p-5 rounded-full shadow-2xl transition-shadow z-40"
         aria-label="Open cart"
       >
         <BsCart className="text-2xl sm:text-3xl" />

@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowRight, CheckCircle2, Clock3, Compass, CreditCard, Search, ShieldCheck, XCircle } from 'lucide-react';
 import { trackBooking } from '../services/api';
+import { useCurrency } from '../components/currency';
 
 const bookingSteps = [
   { key: 'pending', label: 'Request received', description: 'We have received your booking request.' },
@@ -10,6 +11,7 @@ const bookingSteps = [
 ];
 
 export default function BookingStatus() {
+  const { formatNpr } = useCurrency();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [reference, setReference] = useState(location.state?.bookingReference || searchParams.get('ref') || '');
@@ -81,7 +83,7 @@ export default function BookingStatus() {
             ) : (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
-                  <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Booking reference</p><p className="mt-1 font-mono text-lg font-bold tracking-wider text-emerald-950">{booking.booking_reference}</p></div>
+                  <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Booking reference</p><p className="mt-1 break-all font-mono text-base sm:text-lg font-bold tracking-wider text-emerald-950">{booking.booking_reference}</p></div>
                   <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${booking.status === 'confirmed' ? 'bg-emerald-100 text-emerald-900' : booking.status === 'cancelled' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'}`}>{statusLabel}</span>
                 </div>
                 <h2 className="mt-5 text-2xl font-semibold text-slate-900">{booking.trek_name}</h2>
@@ -98,9 +100,9 @@ export default function BookingStatus() {
                   </div>
                 )}
 
-                <div className="mt-7 grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Booking total</p><p className="mt-1 font-semibold text-slate-900">Rs. {Number(booking.grand_total).toLocaleString()}</p></div>
-                  <div className="rounded-2xl bg-slate-50 p-4"><p className="flex items-center gap-1.5 text-xs text-slate-500"><CreditCard size={13} /> Payment</p><p className="mt-1 font-semibold text-slate-900">{paymentLabel}</p>{booking.paid_amount > 0 && <p className="mt-1 text-xs text-slate-500">Rs. {Number(booking.paid_amount).toLocaleString()} received</p>}</div>
+                <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Booking total</p><p className="mt-1 font-semibold text-slate-900">{formatNpr(Number(booking.grand_total))}</p></div>
+                  <div className="rounded-2xl bg-slate-50 p-4"><p className="flex items-center gap-1.5 text-xs text-slate-500"><CreditCard size={13} /> Payment</p><p className="mt-1 font-semibold text-slate-900">{paymentLabel}</p>{booking.paid_amount > 0 && <p className="mt-1 text-xs text-slate-500">{formatNpr(Number(booking.paid_amount))} received</p>}</div>
                 </div>
                 <p className="mt-5 text-xs leading-5 text-slate-500">Payment instructions are shared after the team confirms your booking. If you need assistance, <Link to="/contact" className="font-semibold text-emerald-800 underline underline-offset-2">contact us</Link>.</p>
               </motion.div>

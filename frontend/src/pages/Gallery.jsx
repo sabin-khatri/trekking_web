@@ -116,16 +116,15 @@ export default function Gallery() {
 
       <header
         ref={heroRef}
-        className="relative min-h-[55vh] sm:min-h-[65vh] flex items-center justify-center text-center overflow-hidden"
+        className="relative min-h-[520px] sm:min-h-[65vh] flex items-center justify-center text-center overflow-hidden pt-28 pb-16"
         style={{ backgroundColor: INK }}
       >
         <motion.div
-          className="absolute inset-0"
+          className="absolute inset-0 bg-scroll md:bg-fixed"
           style={{
             backgroundImage: `url(${IMAGES.hero.gallery})`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
-            backgroundAttachment: 'fixed',
             y: backgroundY,
             opacity: 0.55
           }}
@@ -257,7 +256,7 @@ export default function Gallery() {
                   </div>
 
                   <div
-                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-end p-5"
+                    className="absolute inset-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 flex flex-col justify-end p-4 sm:p-5"
                     style={{ background: `linear-gradient(to top, ${INK}E6, ${INK}33 55%, transparent)` }}
                   >
                     <h3 style={{ fontFamily: FONT_DISPLAY, color: PARCHMENT }} className="italic text-lg line-clamp-1">{item.alt}</h3>
@@ -315,7 +314,7 @@ export default function Gallery() {
             Real stories from real trekkers
           </motion.p>
 
-          <div className="relative h-80 sm:h-72 mx-auto overflow-hidden">
+          <div className="relative min-h-[16rem] mx-auto overflow-hidden flex items-center justify-center">
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentTestimonial}
@@ -323,13 +322,13 @@ export default function Gallery() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -50 }}
                 transition={{ duration: 0.5 }}
-                className="absolute inset-0 flex flex-col justify-center items-center px-6"
+                className="w-full flex flex-col justify-center items-center px-2 sm:px-6"
               >
-                <div className="max-w-3xl rounded-xl p-8 sm:p-10" style={{ backgroundColor: PARCHMENT, border: `1px dashed ${JUNIPER}44` }}>
-                  <p style={{ fontFamily: FONT_DISPLAY, color: INK }} className="text-xl sm:text-2xl italic leading-relaxed">
+                <div className="max-w-3xl w-full rounded-xl p-6 sm:p-10" style={{ backgroundColor: PARCHMENT, border: `1px dashed ${JUNIPER}44` }}>
+                  <p style={{ fontFamily: FONT_DISPLAY, color: INK }} className="text-lg sm:text-2xl italic leading-relaxed">
                     "{testimonials[currentTestimonial].text}"
                   </p>
-                  <div style={{ fontFamily: FONT_MONO, color: JUNIPER }} className="mt-8 text-sm tracking-wide">
+                  <div style={{ fontFamily: FONT_MONO, color: JUNIPER }} className="mt-6 sm:mt-8 text-xs sm:text-sm tracking-wide">
                     — {testimonials[currentTestimonial].author}
                   </div>
                 </div>
@@ -351,47 +350,50 @@ export default function Gallery() {
           >
             <button
               onClick={closeModal}
+              aria-label="Close image preview"
               style={{ backgroundColor: `${PARCHMENT}22`, color: PARCHMENT }}
-              className="absolute top-6 right-6 w-14 h-14 rounded-full flex items-center justify-center transition-all z-10 hover:opacity-80"
+              className="absolute top-3 right-3 sm:top-6 sm:right-6 w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all z-20 hover:opacity-80"
             >
-              <FaTimes className="text-2xl" />
+              <FaTimes className="text-xl sm:text-2xl" />
             </button>
 
             <button
               onClick={(e) => { e.stopPropagation(); prevImage(); }}
+              aria-label="Previous image"
               style={{ backgroundColor: `${PARCHMENT}22`, color: PARCHMENT }}
-              className="absolute left-6 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full flex items-center justify-center transition-all hover:opacity-80"
+              className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all z-20 hover:opacity-80"
             >
-              <FaChevronLeft className="text-2xl" />
+              <FaChevronLeft className="text-lg sm:text-2xl" />
             </button>
 
             <button
               onClick={(e) => { e.stopPropagation(); nextImage(); }}
+              aria-label="Next image"
               style={{ backgroundColor: `${PARCHMENT}22`, color: PARCHMENT }}
-              className="absolute right-6 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full flex items-center justify-center transition-all hover:opacity-80"
+              className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all z-20 hover:opacity-80"
             >
-              <FaChevronRight className="text-2xl" />
+              <FaChevronRight className="text-lg sm:text-2xl" />
             </button>
 
             <motion.div
               initial={{ scale: 0.94, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.94, opacity: 0 }}
-              className="relative w-full max-w-5xl max-h-[90vh] flex items-center justify-center"
+              className="relative w-full max-w-5xl max-h-[90dvh] flex items-center justify-center px-8 sm:px-16"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="relative rounded-lg overflow-hidden shadow-2xl" style={{ backgroundColor: PARCHMENT, padding: '14px 14px 90px' }}>
+              <div className="relative rounded-lg overflow-hidden shadow-2xl flex flex-col max-h-[88dvh] p-3 sm:p-4" style={{ backgroundColor: PARCHMENT }}>
                 <img
                   src={selectedImage.src}
                   alt={selectedImage.alt}
-                  className="max-h-[70vh] w-auto object-contain"
+                  className="max-h-[60dvh] sm:max-h-[68dvh] w-auto object-contain mx-auto rounded"
                 />
-                <div className="absolute bottom-0 left-0 right-0 p-6">
-                  <p style={{ fontFamily: FONT_MONO, color: CLAY }} className="text-[11px] tracking-widest mb-2">
+                <div className="pt-4 px-1 sm:px-2">
+                  <p style={{ fontFamily: FONT_MONO, color: CLAY }} className="text-[10px] sm:text-[11px] tracking-widest mb-1">
                     FRAME #{String(selectedImageIndex + 1).padStart(3, '0')} — {selectedImage.category === 'all' ? 'HIMALAYA' : selectedImage.category.toUpperCase()}
                   </p>
-                  <h3 style={{ fontFamily: FONT_DISPLAY, color: INK }} className="text-xl sm:text-2xl italic">{selectedImage.alt}</h3>
-                  <p style={{ color: '#5B6660' }} className="mt-2 text-sm sm:text-base">{selectedImage.description}</p>
+                  <h3 style={{ fontFamily: FONT_DISPLAY, color: INK }} className="text-lg sm:text-2xl italic">{selectedImage.alt}</h3>
+                  <p style={{ color: '#5B6660' }} className="mt-1 text-xs sm:text-base line-clamp-3">{selectedImage.description}</p>
                 </div>
               </div>
             </motion.div>

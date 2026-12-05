@@ -419,7 +419,7 @@ export default function Planner() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-        <div className="flex flex-wrap gap-2 mb-8 p-2 rounded-xl shadow-sm" style={{ backgroundColor: PARCHMENT_DEEP, border: `1px solid ${JUNIPER}22` }}>
+        <div className="flex overflow-x-auto sm:flex-wrap gap-2 mb-8 p-2 rounded-xl shadow-sm" style={{ backgroundColor: PARCHMENT_DEEP, border: `1px solid ${JUNIPER}22` }}>
           {tabs.map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -428,7 +428,7 @@ export default function Planner() {
                 key={tab.id}
                 onClick={() => handleTabChange(tab.id)}
                 style={active ? { backgroundColor: INK, color: SAFFRON } : { color: JUNIPER }}
-                className="flex items-center gap-2 px-5 py-3.5 rounded-lg text-sm font-semibold transition-all duration-300 relative cursor-pointer"
+                className="shrink-0 flex items-center gap-2 px-4 sm:px-5 py-3 sm:py-3.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-300 relative cursor-pointer"
               >
                 <Icon size={18} />
                 <span>{tab.label}</span>
@@ -707,7 +707,7 @@ export default function Planner() {
                                   {trek.description}
                                 </p>
 
-                                <div className="grid grid-cols-3 gap-4 py-4 text-center" style={{ borderTop: `1px dashed ${JUNIPER}33`, borderBottom: `1px dashed ${JUNIPER}33` }}>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 py-4 text-center" style={{ borderTop: `1px dashed ${JUNIPER}33`, borderBottom: `1px dashed ${JUNIPER}33` }}>
                                   <div>
                                     <p style={{ fontFamily: FONT_MONO, color: '#8A8272' }} className="text-[10px] font-bold uppercase tracking-wider mb-1">Duration</p>
                                     <span style={{ color: INK }} className="font-extrabold text-sm sm:text-base flex items-center justify-center gap-1">
@@ -1078,7 +1078,7 @@ export default function Planner() {
 
                 <div className="space-y-2">
                   <label style={{ fontFamily: FONT_MONO, color: '#8A8272' }} className="block text-xs font-bold uppercase tracking-widest">Select Season</label>
-                  <div className="flex gap-2">
+                  <div className="grid grid-cols-2 sm:flex gap-2">
                     {['spring', 'monsoon', 'autumn', 'winter'].map(season => (
                       <button
                         key={season}
@@ -1216,9 +1216,9 @@ export default function Planner() {
               <div style={{ backgroundColor: PARCHMENT_DEEP, borderColor: `${JUNIPER}22` }} className="rounded-xl border p-4 sm:p-6">
                 <div className="w-full overflow-hidden">
                   <ResponsiveContainer width="100%" height={380}>
-                    <BarChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 5 }}>
+                    <BarChart data={chartData} margin={{ top: 20, right: 16, left: 0, bottom: 30 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke={`${JUNIPER}33`} vertical={false} />
-                      <XAxis dataKey="name" stroke="#5B6660" fontSize={11} fontWeight={600} tickLine={false} />
+                      <XAxis dataKey="name" stroke="#5B6660" fontSize={11} fontWeight={600} tickLine={false} interval={0} angle={-25} textAnchor="end" height={68} tickFormatter={(val) => val.length > 14 ? `${val.slice(0, 12)}…` : val} />
                       <YAxis
                         stroke="#5B6660"
                         fontSize={11}

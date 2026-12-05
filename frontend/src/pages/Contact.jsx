@@ -4,6 +4,7 @@ import { useToast } from '../components/ToastContext';
 import { IMAGES } from '../config/images';
 import { COMPANY } from '../config/company';
 import { apiRequest } from '../services/api';
+import TurnstileWidget from '../components/common/TurnstileWidget';
 
 import {
   FaEnvelope,
@@ -32,6 +33,8 @@ export default function Contact() {
   });
   const { addToast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
 
   const heroRef = useRef(null);
   const prefersReducedMotion = useReducedMotion();
@@ -71,12 +74,17 @@ export default function Contact() {
           email: formData.email.trim(),
           subject: formData.subject.trim(),
           message: formData.message.trim(),
+          captcha_token: captchaToken,
         }),
       });
       setFormData({ name: '', email: '', subject: '', message: '' });
+      setCaptchaToken('');
+      setCaptchaResetKey((key) => key + 1);
       addToast('Your message was sent. We will get back to you soon.', 'success');
     } catch (error) {
       addToast(error.message || 'Your message could not be sent. Please try again.', 'error');
+      setCaptchaToken('');
+      setCaptchaResetKey((key) => key + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -93,7 +101,7 @@ export default function Contact() {
     <div style={{ backgroundColor: PARCHMENT, fontFamily: FONT_BODY }} className="min-h-screen transition-colors duration-300">
       <header
         ref={heroRef}
-        className="relative min-h-[60vh] sm:min-h-[70vh] flex items-center justify-center text-center overflow-hidden"
+        className="relative min-h-[460px] sm:min-h-[70vh] flex items-center justify-center text-center overflow-hidden pt-28 pb-16"
         style={{ backgroundColor: INK }}
       >
         <motion.div
@@ -109,19 +117,18 @@ export default function Contact() {
         />
         <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, ${INK}D9 0%, ${INK}88 50%, ${INK}F5 100%)` }} />
 
-        <div
-          className="absolute top-28 sm:top-32 left-1/2 -translate-x-1/2 rotate-[3deg] border-2 rounded-lg px-4 py-1.5 z-10"
-          style={{ borderColor: SAFFRON }}
-        >
-          <span style={{ fontFamily: FONT_MONO, color: SAFFRON }} className="text-[11px] tracking-[0.3em] uppercase">
-            Basecamp Post
-          </span>
-        </div>
-
         <motion.div
           style={{ y: textY }}
           className="relative z-10 px-5 sm:px-8 max-w-5xl mx-auto"
         >
+          <div
+            className="inline-block rotate-[3deg] border-2 rounded-lg px-4 py-1.5 mb-5"
+            style={{ borderColor: SAFFRON }}
+          >
+            <span style={{ fontFamily: FONT_MONO, color: SAFFRON }} className="text-[11px] tracking-[0.3em] uppercase">
+              Basecamp Post
+            </span>
+          </div>
           <motion.h1
             initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -301,10 +308,12 @@ export default function Contact() {
                 />
               </div>
 
+              <TurnstileWidget onVerify={setCaptchaToken} resetKey={captchaResetKey} />
+
               <div className="text-center pt-4">
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || (import.meta.env.PROD && !captchaToken)}
                   style={{ backgroundColor: INK, color: SAFFRON }}
                   className="w-full sm:w-auto inline-flex items-center justify-center px-8 py-4 rounded-full font-semibold text-base shadow-lg transition-all hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100"
                 >
@@ -347,9 +356,9 @@ export default function Contact() {
             style={{ border: `10px solid ${PARCHMENT}`, outline: `2px dashed ${JUNIPER}44` }}
           >
             <iframe
+              title="Apex Himalaya Treks Location"
               src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d109522.94328700451!2d87.34927577876773!3d26.6307242661531!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39ef65ca2e795c05%3A0xae018d58e323458a!2sBelbari%2056600!5e1!3m2!1sen!2snp!4v1750388510241!5m2!1sen!2snp"
-              width="100%"
-              height="450"
+              className="w-full h-[300px] sm:h-[420px]"
               style={{ border: 0 }}
               allowFullScreen=""
               loading="lazy"

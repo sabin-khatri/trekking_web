@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import SEO from '../components/common/SEO';
 import { registerCustomer, resendCustomerVerification } from '../services/customerAuth';
+import TurnstileWidget from '../components/common/TurnstileWidget';
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -10,6 +11,8 @@ export default function Signup() {
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState(false);
   const [notice, setNotice] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
 
   const update = (event) => setForm((previous) => ({ ...previous, [event.target.name]: event.target.value }));
   const submit = async (event) => {
@@ -19,7 +22,7 @@ export default function Signup() {
     if (form.password !== form.confirmPassword) return setError('Passwords do not match.');
     setSubmitting(true);
     try {
-      const result = await registerCustomer(form.name, form.email, form.password);
+      const result = await registerCustomer(form.name, form.email, form.password, captchaToken);
       setCreated(true);
       setNotice(result.email_delivery === 'sent'
         ? result.message
@@ -28,6 +31,8 @@ export default function Signup() {
           : 'Your account was created, but email delivery is not configured yet. Ask the site administrator to configure SMTP, then request a new verification email.');
     } catch (requestError) {
       setError(requestError.message || 'Could not create your account.');
+      setCaptchaToken('');
+      setCaptchaResetKey((previous) => previous + 1);
     } finally {
       setSubmitting(false);
     }
@@ -57,6 +62,7 @@ export default function Signup() {
           <label className="block text-sm font-semibold text-slate-700">Email<input name="email" type="email" value={form.email} onChange={update} maxLength={320} autoComplete="email" required className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-800/10" /></label>
           <label className="block text-sm font-semibold text-slate-700">Password<input name="password" type="password" value={form.password} onChange={update} minLength={12} maxLength={128} autoComplete="new-password" required className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-800/10" /><span className="mt-1 block text-xs font-normal text-slate-500">Use at least 12 characters.</span></label>
           <label className="block text-sm font-semibold text-slate-700">Confirm password<input name="confirmPassword" type="password" value={form.confirmPassword} onChange={update} minLength={12} maxLength={128} autoComplete="new-password" required className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-800/10" /></label>
+          <TurnstileWidget onVerify={setCaptchaToken} resetKey={captchaResetKey} />
           <button disabled={submitting} className="w-full rounded-xl bg-emerald-950 px-5 py-3.5 font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60">{submitting ? 'Creating account…' : 'Create account'}</button>
         </form>}
         <p className="mt-6 text-center text-sm text-slate-600">Already registered? <Link to="/customer-login" className="font-semibold text-emerald-900 underline underline-offset-2">Sign in</Link></p>

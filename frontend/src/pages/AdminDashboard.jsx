@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Wallet, Search, Download, RefreshCw, CircleDollarSign, Hourglass, ClipboardList } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import SEO from '../components/common/SEO';
 import StatCard from '../components/admin/StatCard';
 import StatusBadge from '../components/admin/StatusBadge';
@@ -15,8 +15,12 @@ import NewsletterTab from '../components/admin/Newslettertab';
 import DeparturesTab from '../components/admin/DeparturesTab';
 import OverviewTab from '../components/admin/OverviewTab';
 import HistoryTab from '../components/admin/HistoryTab';
+import CommerceTab from '../components/admin/CommerceTab';
 import ReviewsTab from '../components/admin/ReviewsTab';
-import { fetchAdminBookings, sendAdminPaymentLink, updateAdminBookingStatus } from '../services/adminBookings';
+import ContentTab from '../components/admin/ContentTab';
+import { AnalyticsTab, AdminUsersTab, GuidePorterTab, NotificationsTab } from '../components/admin/OperationsTabs';
+import { getAdminSession } from '../services/adminAuth';
+import { fetchAdminBookings, recordAdminRefund, sendAdminPaymentLink, updateAdminBookingStatus, updateAdminPermitStatus, downloadAdminDocument } from '../services/adminBookings';
 import { signOutAdmin } from '../services/adminAuth';
 
 export default function AdminDashboard() {
@@ -34,6 +38,9 @@ export default function AdminDashboard() {
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingFilter, setBookingFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [adminRole, setAdminRole] = useState('super_admin');
+
+  useEffect(() => { getAdminSession().then((session) => { const role = session?.user?.role || 'super_admin'; setAdminRole(role); if (role === 'content_editor') setActiveTab('packages'); if (role === 'booking_manager') setActiveTab('bookings'); }).catch(() => {}); }, []);
 
   const customers = useMemo(() => {
     const grouped = new Map();
@@ -66,6 +73,7 @@ export default function AdminDashboard() {
   }, [bookings]);
 
   const refreshBookings = useCallback(async () => {
+    if (adminRole === 'content_editor') { setBookings([]); setBookingsState('ready'); setRefreshing(false); return; }
     setRefreshing(true);
     setBookingsError('');
     try {
@@ -78,7 +86,7 @@ export default function AdminDashboard() {
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [adminRole]);
 
   useEffect(() => { refreshBookings(); }, [refreshBookings]);
 
@@ -172,18 +180,18 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleSendPaymentLink = async (booking, paymentMethod = 'deposit', provider = 'esewa') => {
+  const handleSendPaymentLink = async (booking, paymentMethod = 'deposit', provider = 'esewa', currency = 'USD') => {
     setStatusError('');
     setStatusNotice('');
     setStatusPaymentUrl('');
     setStatusAction('payment-link');
     try {
-      const updated = await sendAdminPaymentLink(booking.id, paymentMethod, provider);
+      const updated = await sendAdminPaymentLink(booking.id, paymentMethod, provider, currency);
       setBookings((current) => current.map((item) => item.id === updated.id ? updated : item));
       setSelectedBooking(updated);
       setStatusPaymentUrl(updated.notification?.payment_url || '');
       setStatusNotice(updated.notification?.status === 'sent'
-        ? `${provider === 'khalti' ? 'Khalti' : 'eSewa'} payment link emailed to ${updated.email}.`
+        ? `${provider === 'stripe' ? 'Stripe' : provider === 'khalti' ? 'Khalti' : 'eSewa'} payment link sent. Email status: ${updated.notification?.status || 'unknown'}.`
         : 'Payment link created, but email is not configured. Copy the link and call the customer with payment instructions.');
     } catch (error) {
       setStatusError(error.message || 'Could not create a payment link.');
@@ -192,12 +200,34 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleRecordRefund = async (booking, amount, provider, reason) => {
+    setStatusError(''); setStatusNotice(''); setStatusAction('refund');
+    try {
+      const updated = await recordAdminRefund(booking.id, amount, provider, reason);
+      setBookings((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setSelectedBooking(updated);
+      setStatusNotice(`Refund recorded. Customer email: ${updated.refundNotification || 'not configured'}.`);
+    } catch (error) { setStatusError(error.message || 'Could not record refund.'); }
+    finally { setStatusAction(''); }
+  };
+
+  const handlePermitUpdate = async (booking, type, status, note) => {
+    try { const result = await updateAdminPermitStatus(booking.id, type, status, note); setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, permits: result.permits } : item)); setSelectedBooking((current) => current?.id === booking.id ? { ...current, permits: result.permits } : current); setStatusNotice('Permit status updated.'); setStatusError(''); }
+    catch (error) { setStatusError(error.message || 'Could not update permit status.'); }
+  };
+  const handleDocumentDownload = async (booking, documentId) => { try { await downloadAdminDocument(booking.id, documentId); } catch (error) { setStatusError(error.message); } };
+
+  const navTabs = [['overview', 'Overview'], ['bookings', 'Bookings'], ['departures', 'Departures'], ['commerce', 'Revenue tools'], ['customers', 'Customers'], ['packages', 'Packages'], ['newsletter', 'Newsletter'], ['reviews', 'Reviews'], ['content', 'Blog & safety'], ['analytics', 'Analytics'], ['guides', 'Guides & porters'], ['notifications', 'Notifications'], ['team', 'Admin access'], ['history', 'Activity history'], ['system', 'System status'], ['settings', 'Settings']];
+  const visibleTabs = navTabs.filter(([tab]) => adminRole === 'super_admin'
+    || (adminRole === 'booking_manager' && ['bookings', 'departures', 'analytics', 'guides', 'notifications'].includes(tab))
+    || (adminRole === 'content_editor' && ['packages', 'newsletter', 'reviews', 'content'].includes(tab)));
+
   return (
-    <div className="min-h-screen bg-slate-50 pb-20">
+    <div className="min-h-screen bg-slate-50 pb-10 lg:pl-64">
       <SEO title="Admin Dashboard | Apex Himalaya" />
 
       {/* Header */}
-      <div className="bg-slate-950 pt-28 pb-24 px-4 sm:px-6 lg:px-8 relative overflow-hidden mb-8 shadow-xl sm:pt-32">
+      <div className="relative overflow-hidden bg-slate-950 px-4 py-7 shadow-xl sm:px-6 lg:px-8">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-900/40 via-slate-950 to-slate-950"></div>
         <div className="max-w-7xl mx-auto relative z-10">
           <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">Dashboard</h1>
@@ -208,7 +238,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 relative z-20">
+      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
 
         {/* Stats Grid */}
         <div className="mb-7 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-4 xl:grid-cols-4">
@@ -219,16 +249,14 @@ export default function AdminDashboard() {
         </div>
 
         {/* Main Content Area */}
-        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
-        <aside className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm lg:sticky lg:top-24">
+        <div className="lg:block">
+        <aside className="mb-4 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:mb-0 lg:w-64 lg:overflow-y-auto lg:rounded-none lg:border-0 lg:border-r lg:border-slate-200 lg:px-5 lg:py-6 lg:shadow-none">
+          <div className="mb-5 hidden border-b border-slate-100 px-3 pb-5 lg:block"><p className="text-lg font-extrabold tracking-tight text-slate-900">Apex Himalaya</p><p className="mt-1 text-xs text-slate-500">Admin workspace</p></div>
           <p className="hidden px-3 pb-2 pt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 lg:block">Workspace</p>
           <nav aria-label="Admin dashboard sections" className="flex gap-1 overflow-x-auto lg:flex-col">
-            {[
-              ['overview', 'Overview'], ['bookings', 'Bookings'], ['departures', 'Departures'],
-              ['customers', 'Customers'], ['packages', 'Packages'], ['newsletter', 'Newsletter'],
-              ['reviews', 'Reviews'], ['history', 'Activity history'], ['system', 'System status'], ['settings', 'Settings'],
-            ].map(([tab, label]) => <button key={tab} onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined} className={`shrink-0 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition lg:w-full ${activeTab === tab ? 'bg-emerald-50 text-emerald-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>{label}{tab === 'bookings' && bookings.filter((booking) => booking.status === 'pending').length > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-900">{bookings.filter((booking) => booking.status === 'pending').length}</span>}</button>)}
+            {visibleTabs.map(([tab, label]) => <button key={tab} onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined} className={`shrink-0 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition lg:w-full ${activeTab === tab ? 'bg-emerald-50 text-emerald-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>{label}{tab === 'bookings' && bookings.filter((booking) => booking.status === 'pending').length > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-900">{bookings.filter((booking) => booking.status === 'pending').length}</span>}</button>)}
           </nav>
+          <Link to="/" className="mt-4 hidden rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 hover:bg-slate-50 hover:text-slate-900 lg:block">← View public website</Link>
         </aside>
         <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
           {statusError && !selectedBooking && <p role="alert" className="mx-6 mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{statusError}</p>}
@@ -319,6 +347,7 @@ export default function AdminDashboard() {
 
           {/* Customers Tab */}
           {activeTab === 'departures' && <DeparturesTab />}
+          {activeTab === 'commerce' && <CommerceTab />}
           {activeTab === 'customers' && <CustomersTab customers={customers} onSelectCustomer={setSelectedCustomer} />}
 
           {/* Packages Tab */}
@@ -327,15 +356,20 @@ export default function AdminDashboard() {
           {/* Settings Tab */}
           {activeTab === 'settings' && <SettingsTab />}
           {activeTab === 'system' && <SystemTab />}
-          {activeTab === 'newsletter' && <NewsletterTab />}
+          {activeTab === 'newsletter' && <NewsletterTab campaignsOnly={adminRole === 'content_editor'} />}
           {activeTab === 'reviews' && <ReviewsTab />}
+          {activeTab === 'content' && <ContentTab />}
           {activeTab === 'history' && <HistoryTab />}
+          {activeTab === 'analytics' && <AnalyticsTab />}
+          {activeTab === 'guides' && <GuidePorterTab />}
+          {activeTab === 'notifications' && <NotificationsTab />}
+          {activeTab === 'team' && <AdminUsersTab />}
 
         </div>
         </div>
       </div>
 
-      <BookingDetailModal booking={selectedBooking} onClose={() => setSelectedBooking(null)} onStatusChange={handleBookingStatusChange} onSendPaymentLink={handleSendPaymentLink} statusAction={statusAction} statusError={statusError} statusNotice={statusNotice} paymentUrl={statusPaymentUrl} onCopyPaymentUrl={copyPaymentUrl} />
+      <BookingDetailModal booking={selectedBooking} onClose={() => setSelectedBooking(null)} onStatusChange={handleBookingStatusChange} onSendPaymentLink={handleSendPaymentLink} onRecordRefund={handleRecordRefund} onUpdatePermit={handlePermitUpdate} onDownloadDocument={handleDocumentDownload} statusAction={statusAction} statusError={statusError} statusNotice={statusNotice} paymentUrl={statusPaymentUrl} onCopyPaymentUrl={copyPaymentUrl} />
       <CustomerDetailModal customer={selectedCustomer} onClose={() => setSelectedCustomer(null)} />
     </div>
   );

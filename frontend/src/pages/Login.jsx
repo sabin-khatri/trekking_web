@@ -23,6 +23,8 @@ export default function Login() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [needsTotp, setNeedsTotp] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -34,9 +36,12 @@ export default function Login() {
     setError('');
     setIsSubmitting(true);
     try {
-      await signInAdmin(formData.email, formData.password);
-      setIsSubmitting(false);
-      navigate('/admin', { replace: true });
+      const result = await signInAdmin(formData.email, formData.password, totpCode);
+      if (result.challenge_required) {
+        setNeedsTotp(true);
+      } else {
+        navigate('/admin', { replace: true });
+      }
     } catch (loginError) {
       setError(loginError.message || 'Unable to sign in. Please try again.');
       setIsSubmitting(false);
@@ -109,6 +114,12 @@ export default function Login() {
                 />
               </div>
             </div>
+
+            {needsTotp && <div>
+              <label htmlFor="totp-code" style={{ fontFamily: FONT_MONO, color: INK }} className="mb-2 block text-xs font-bold uppercase tracking-wide">Authentication code</label>
+              <input id="totp-code" name="totp_code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 6))} style={inputStyle} className="w-full rounded-lg border px-4 py-3.5 tracking-[0.4em] outline-none focus:ring-2" aria-describedby="totp-help" />
+              <p id="totp-help" className="mt-2 text-xs text-slate-600">Enter the 6-digit code from your authenticator app.</p>
+            </div>}
 
             <div>
               <label htmlFor="password" style={{ fontFamily: FONT_MONO, color: INK }} className="block text-xs uppercase tracking-wide font-bold mb-2">

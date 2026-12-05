@@ -155,7 +155,7 @@ export default function About() {
 
         <motion.div
           style={{ y: textY, opacity: heroOpacity }}
-          className="relative z-10 px-5 sm:px-8 lg:px-16 pb-16 sm:pb-20 lg:pb-28 max-w-5xl will-change-transform"
+          className="relative z-10 px-5 sm:px-8 lg:px-16 pt-28 sm:pt-32 pb-16 sm:pb-20 lg:pb-28 max-w-5xl will-change-transform"
         >
           <motion.p
             initial={{ opacity: 0, y: 12 }}
@@ -282,10 +282,7 @@ export default function About() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={VIEWPORT}
                   transition={{ duration: 0.5, ease: EASE, delay: idx * 0.1 }}
-                  className="relative flex flex-col"
-                  style={{
-                    marginTop: `${(3 - idx) * 14}px`
-                  }}
+                  className={`relative flex flex-col ${idx === 0 ? 'sm:mt-[42px]' : idx === 1 ? 'sm:mt-[28px]' : idx === 2 ? 'sm:mt-[14px]' : ''}`}
                 >
                   <div className="flex items-center gap-3 sm:block">
                     <span

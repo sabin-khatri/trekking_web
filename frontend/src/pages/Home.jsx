@@ -33,6 +33,7 @@ import { COMPANY } from '../config/company';
 import { IMAGES } from '../config/images';
 import { useTreks } from '../hooks/useTreks';
 import { subscribeToNewsletter } from '../services/api';
+import TurnstileWidget from '../components/common/TurnstileWidget';
 
 const EASE = [0.22, 1, 0.36, 1];
 const VIEWPORT = { once: true, margin: '-80px' };
@@ -67,17 +68,21 @@ export default function Home() {
   const [subscribed, setSubscribed] = useState(false);
   const [newsletterLoading, setNewsletterLoading] = useState(false);
   const [newsletterError, setNewsletterError] = useState('');
+  const [newsletterCaptcha, setNewsletterCaptcha] = useState('');
+  const [newsletterCaptchaReset, setNewsletterCaptchaReset] = useState(0);
 
   const handleNewsletterSubmit = async (e) => {
     e.preventDefault();
     setNewsletterError('');
     setNewsletterLoading(true);
     try {
-      await subscribeToNewsletter(email.trim());
+      await subscribeToNewsletter(email.trim(), newsletterCaptcha);
       setSubscribed(true);
       setEmail('');
     } catch (error) {
       setNewsletterError(error.message || 'Subscription failed. Please try again.');
+      setNewsletterCaptcha('');
+      setNewsletterCaptchaReset((previous) => previous + 1);
     } finally {
       setNewsletterLoading(false);
     }
@@ -160,7 +165,7 @@ export default function Home() {
 
         <motion.div
           style={{ y: textY, opacity: heroOpacity }}
-          className="relative z-10 px-5 sm:px-8 lg:px-16 pb-20 sm:pb-24 lg:pb-32 max-w-5xl will-change-transform"
+          className="relative z-10 px-5 sm:px-8 lg:px-16 pt-28 sm:pt-32 pb-20 sm:pb-24 lg:pb-32 max-w-5xl will-change-transform"
         >
           <motion.p
             initial={{ opacity: 0, y: 12 }}
@@ -550,6 +555,8 @@ export default function Home() {
                 You're on the list — see you on the trail!
               </motion.div>
             ) : (
+              <>
+              <TurnstileWidget onVerify={setNewsletterCaptcha} resetKey={newsletterCaptchaReset} />
               <form
                 onSubmit={handleNewsletterSubmit}
                 className="flex flex-col sm:flex-row gap-3 max-w-lg mx-auto"
@@ -573,6 +580,7 @@ export default function Home() {
                   {newsletterLoading ? 'Subscribing…' : 'Subscribe'}
                 </button>
               </form>
+              </>
             )}
             {newsletterError && <p role="alert" className="mx-auto mt-3 max-w-lg text-sm text-red-700">{newsletterError}</p>}
           </motion.div>

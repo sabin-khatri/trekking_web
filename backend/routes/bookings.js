@@ -39,13 +39,14 @@ router.post('/', bookingLimiter, requireTurnstile, attachOptionalCustomer, async
   try {
     const {
       trek_name, start_date, travelers, addons = [], customer_name,
-      customer_email, customer_phone, message = '', promo_code = '',
+      customer_email, customer_phone, message = '', promo_code = '', terms_accepted,
     } = req.body;
 
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(start_date || '')
       && !Number.isNaN(Date.parse(`${start_date}T00:00:00.000Z`))
       && new Date(`${start_date}T00:00:00.000Z`).toISOString().slice(0, 10) === start_date;
 
+    if (terms_accepted !== true) return res.status(400).json({ message: 'Please accept the booking terms and cancellation policy.' });
     if (!trek_name || !start_date || !customer_name || !customer_email || !customer_phone
       || !validDate || !/^\S+@\S+\.\S+$/.test(customer_email)
       || !Number.isInteger(Number(travelers)) || !Array.isArray(addons)) {

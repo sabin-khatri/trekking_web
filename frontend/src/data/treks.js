@@ -1,5 +1,5 @@
 // src/data/treks.js
-import { IMAGES } from '../config/images';
+import { IMAGES } from '../config/images.js';
 
 export const treks = [
   {

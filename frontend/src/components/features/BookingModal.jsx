@@ -82,6 +82,7 @@ export default function BookingModal({ trek: initialTrek, isOpen, onClose }) {
     if (isOpen) {
       setCurrentStep(1);
       setDirection(1);
+      setTermsAccepted(false);
       getCustomerProfile().then((profile) => {
         if (!profile) return;
         setFormData((previous) => ({

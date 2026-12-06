@@ -16,3 +16,6 @@ export function fetchNewsletterSubscribers({ page = 1, limit = 25, search = '' }
 export function removeNewsletterSubscriber(id) {
   return request(`/admin/newsletter/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
+
+export const fetchNewsletterCampaigns = () => request('/admin/newsletter/campaigns');
+export const sendNewsletterCampaign = (campaign) => request('/admin/newsletter/campaigns', { method: 'POST', body: JSON.stringify(campaign) });

@@ -13,6 +13,9 @@ node_modules
 dist
 dist-ssr
 *.local
+/backend/backups/
+/backend/private-uploads/
+/backend/uploads/
 .env
 .env.*
 !.env.example

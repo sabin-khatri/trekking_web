@@ -11,8 +11,8 @@ function saveSession(session) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, expires_at: Date.now() + session.expires_in * 1000 }));
 }
 
-export function registerCustomer(name, email, password) {
-  return apiRequest('/customer/register', { method: 'POST', body: JSON.stringify({ name, email, password }) });
+export function registerCustomer(name, email, password, captchaToken = '') {
+  return apiRequest('/customer/register', { method: 'POST', body: JSON.stringify({ name, email, password, captcha_token: captchaToken }) });
 }
 
 export async function verifyCustomerEmail(token) {
@@ -46,7 +46,7 @@ export async function getCustomerSession() {
   catch { sessionStorage.removeItem(SESSION_KEY); return null; }
 }
 
-export function signOutCustomer() { sessionStorage.removeItem(SESSION_KEY); }
+export function signOutCustomer() { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem('apex-offline-trip-cache'); localStorage.removeItem('apex-offline-safety-cache'); }
 
 async function authorizedRequest(path, options = {}) {
   const session = await getCustomerSession();
@@ -55,6 +55,13 @@ async function authorizedRequest(path, options = {}) {
 }
 
 export function fetchCustomerBookings() { return authorizedRequest('/customer/bookings'); }
+export function fetchCustomerTrip(bookingId) { return authorizedRequest(`/customer/bookings/${encodeURIComponent(bookingId)}/trip`); }
+export async function uploadCustomerDocument(bookingId, label, file) {
+  const token = await getCustomerToken(); if (!token) throw new Error('Please sign in again to upload documents.');
+  const body = new FormData(); body.append('label', label); body.append('document', file);
+  const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/customer/bookings/${encodeURIComponent(bookingId)}/documents`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
+  const result = await response.json().catch(() => ({})); if (!response.ok) throw new Error(result.message || 'Document upload failed.'); return result;
+}
 
 export function updateCustomerPassword(currentPassword, newPassword) {
   return authorizedRequest('/customer/password', { method: 'PATCH', body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) });
@@ -75,3 +82,11 @@ export async function getCustomerProfile() {
 }
 
 export async function getCustomerToken() { return (await getCustomerSession())?.access_token || ''; }
+
+export async function downloadCustomerInvoice(bookingId) {
+  const token = await getCustomerToken();
+  if (!token) throw new Error('Please sign in again to download your receipt.');
+  const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/customer/bookings/${encodeURIComponent(bookingId)}/invoice`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.message || 'The receipt could not be downloaded.'); }
+  const blob = await response.blob(); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `apex-receipt-${bookingId}.pdf`; link.click(); URL.revokeObjectURL(url);
+}

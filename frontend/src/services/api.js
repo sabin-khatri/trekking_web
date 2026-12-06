@@ -6,7 +6,7 @@ export async function apiRequest(path, { token, ...options } = {}) {
   const response = await fetch(`${API_URL}/api${path}`, {
     ...options,
     headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
@@ -68,6 +68,9 @@ export const fetchTrekById = async (id) => {
 };
 
 export const fetchTrekDepartures = (trek) => apiRequest(`/departures?trek=${encodeURIComponent(trek)}`);
+export const fetchBookingAddons = (trek) => apiRequest(`/addons?trek=${encodeURIComponent(trek)}`);
+export const validatePromoCode = (code, trek) => apiRequest('/promos/validate', { method: 'POST', body: JSON.stringify({ code, trek }) });
+export const joinWaitlist = (data) => apiRequest('/waitlist', { method: 'POST', body: JSON.stringify(data) });
 
 export const fetchGallery = async () => {
   try {
@@ -77,7 +80,7 @@ export const fetchGallery = async () => {
   }
 };
 
-export const submitBooking = async (bookingData, customerToken = '') => {
+export const submitBooking = async (bookingData, customerToken = '', captchaToken = '') => {
   return apiRequest('/bookings', {
     method: 'POST',
     token: customerToken,
@@ -89,8 +92,12 @@ export const submitBooking = async (bookingData, customerToken = '') => {
       customer_name: bookingData.customerName,
       customer_email: bookingData.customerEmail,
       customer_phone: bookingData.customerPhone,
+      customer_country: bookingData.customerCountry || 'Unknown',
       message: bookingData.message,
+      promo_code: bookingData.promoCode || '',
       grand_total: bookingData.grandTotal,
+      terms_accepted: bookingData.termsAccepted === true,
+      captcha_token: captchaToken,
     }),
   });
 };
@@ -100,7 +107,7 @@ export const trackBooking = (bookingReference, customerEmail) => apiRequest('/bo
   body: JSON.stringify({ booking_reference: bookingReference, customer_email: customerEmail }),
 });
 
-export const subscribeToNewsletter = (email) => apiRequest('/newsletter/subscribe', {
+export const subscribeToNewsletter = (email, captchaToken = '') => apiRequest('/newsletter/subscribe', {
   method: 'POST',
-  body: JSON.stringify({ email }),
+  body: JSON.stringify({ email, captcha_token: captchaToken }),
 });

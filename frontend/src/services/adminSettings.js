@@ -19,3 +19,15 @@ export const changeAdminPassword = (currentPassword, newPassword) => settingsReq
   method: 'PATCH',
   body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
 });
+
+export const startAdminTotp = (password) => settingsRequest('/auth/2fa/setup', {
+  method: 'POST', body: JSON.stringify({ password }),
+});
+
+export const enableAdminTotp = (code) => settingsRequest('/auth/2fa/enable', {
+  method: 'POST', body: JSON.stringify({ code }),
+});
+
+export const disableAdminTotp = (password, code) => settingsRequest('/auth/2fa/disable', {
+  method: 'POST', body: JSON.stringify({ password, code }),
+});

@@ -1,4 +1,5 @@
 import React from 'react';
+import * as Sentry from '@sentry/react';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -12,8 +13,8 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    // You can also log the error to an error reporting service
-    console.error("ErrorBoundary caught an error", error, errorInfo);
+    if (import.meta.env.VITE_SENTRY_DSN) Sentry.captureException(error, { extra: errorInfo });
+    else console.error('ErrorBoundary caught an error', error, errorInfo);
   }
 
   render() {

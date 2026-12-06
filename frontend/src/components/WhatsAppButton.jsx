@@ -15,10 +15,10 @@ export default function WhatsAppButton() {
       rel="noopener noreferrer"
       aria-label="Chat on WhatsApp"
       className="
-        fixed bottom-6 right-6 z-50
+        fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-4 z-50 sm:bottom-6 sm:right-6
         flex items-center gap-2.5
         bg-[#25D366] hover:bg-[#20bd5a] text-white
-        pl-4 pr-5 py-3.5 rounded-full
+        px-3.5 py-3 sm:pl-4 sm:pr-5 sm:py-3.5 rounded-full
         shadow-lg shadow-[#25D366]/30 hover:shadow-xl hover:shadow-[#25D366]/40
         hover:-translate-y-0.5 active:scale-95
         transition-all duration-300

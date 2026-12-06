@@ -26,7 +26,7 @@ export function ToastProvider({ children }) {
       {children}
       
       {/* Toast Container */}
-      <div className="fixed bottom-5 right-5 z-[100] flex flex-col gap-3">
+      <div className="fixed bottom-40 left-4 right-4 z-[100] flex flex-col gap-3 sm:bottom-5 sm:left-auto sm:right-24 sm:w-auto">
         <AnimatePresence>
           {toasts.map((toast) => (
             <motion.div
@@ -35,7 +35,9 @@ export function ToastProvider({ children }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9, x: 20 }}
               transition={{ duration: 0.3 }}
-              className={`flex items-center gap-3 px-5 py-4 rounded-xl shadow-xl min-w-[300px] border ${
+              role={toast.type === 'error' ? 'alert' : 'status'}
+              aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+              className={`flex w-full min-w-0 items-center gap-3 rounded-xl border px-4 py-3.5 shadow-xl sm:min-w-[300px] sm:px-5 sm:py-4 ${
                 toast.type === 'success' 
                   ? 'bg-green-50 border-green-200 text-green-800   ' 
                   : toast.type === 'error'
@@ -53,9 +55,10 @@ export function ToastProvider({ children }) {
                 {toast.message}
               </div>
               
-              <button 
+                <button
                 onClick={() => removeToast(toast.id)}
-                className="text-gray-400 hover:text-gray-600  :text-gray-300 transition-colors"
+                aria-label="Dismiss notification"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800"
               >
                 <FaTimes />
               </button>

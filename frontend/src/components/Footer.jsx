@@ -21,6 +21,8 @@ export default function Footer() {
     { name: "Our Treks", path: "/packages" },
     { name: "Track Booking", path: "/booking-status" },
     { name: "Gallery", path: "/gallery" },
+    { name: "Trekking Guides", path: "/blog" },
+    { name: "Safety Hub", path: "/safety" },
     { name: "Contact Us", path: "/contact" },
   ];
 
@@ -91,12 +93,12 @@ export default function Footer() {
                 href={`mailto:${COMPANY.email}`}
                 className="flex items-center gap-4 hover:text-emerald-400 transition-colors group"
               >
-                <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
+                <div className="w-9 h-9 shrink-0 rounded-xl bg-white/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
                   <FaEnvelope className="text-xl" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm text-green-300">Email</p>
-                  <p>{COMPANY.email}</p>
+                  <p className="break-all">{COMPANY.email}</p>
                 </div>
               </a>
 
@@ -104,20 +106,20 @@ export default function Footer() {
                 href={`tel:${COMPANY.phoneRaw}`}
                 className="flex items-center gap-4 hover:text-emerald-400 transition-colors group"
               >
-                <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
+                <div className="w-9 h-9 shrink-0 rounded-xl bg-white/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
                   <FaPhoneAlt className="text-xl" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm text-green-300">Phone / WhatsApp</p>
                   <p>{COMPANY.phone}</p>
                 </div>
               </a>
 
               <div className="flex items-start gap-4 pt-2">
-                <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center mt-0.5">
+                <div className="w-9 h-9 shrink-0 rounded-xl bg-white/10 flex items-center justify-center mt-0.5">
                   <FaMapMarkerAlt className="text-xl" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm text-green-300">Visit Us</p>
                   <p>{COMPANY.address}</p>
                   <p className="text-xs text-emerald-300 mt-1">{COMPANY.hours}</p>
@@ -150,6 +152,11 @@ export default function Footer() {
           </div>
 
           <div className="text-center md:text-right text-green-300 text-sm">
+            <nav aria-label="Legal" className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs md:justify-end">
+              <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
+              <Link to="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
+              <Link to="/cancellation-policy" className="hover:text-white transition-colors">Booking &amp; cancellation</Link>
+            </nav>
             <p>© {new Date().getFullYear()} {COMPANY.name}. All Rights Reserved.</p>
             <p className="mt-1 text-xs text-green-400/80">
               {COMPANY.license} • Sustainable Tourism •{' '}
